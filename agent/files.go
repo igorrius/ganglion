@@ -33,11 +33,13 @@ func (NoFiles) Record(context.Context, files.Item) (string, error) { return "", 
 // recordFiles returns m with each file that has a channel reference
 // recorded and its ID set (R-FILE-1, R-FILE-6). A failure is logged and
 // that file keeps no id, so the note says it cannot be opened: a message is
-// never lost over it. The slice of m is not changed.
-func (a *Agent) recordFiles(ctx context.Context, source, conv string, m event.Message) event.Message {
-	if len(m.Files) == 0 {
+// never lost over it. The slice of m is not changed. Only an admin's turn
+// records: file.read is an admin tool, so anyone else keeps the plain note.
+func (a *Agent) recordFiles(ctx context.Context, t *turn, m event.Message) event.Message {
+	if !t.admin || len(m.Files) == 0 {
 		return m
 	}
+	source, conv := t.event.Source, t.event.Conv
 	m.Files = slices.Clone(m.Files)
 	for i, f := range m.Files {
 		if f.Ref == "" {

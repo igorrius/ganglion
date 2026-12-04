@@ -149,7 +149,7 @@ func (a *Agent) join(ctx context.Context, t *turn, msgs, added []provider.Messag
 	got := make([]repliedRow, len(adds))
 	recorded := make([]event.Message, len(adds))
 	for i, add := range adds {
-		recorded[i] = a.recordFiles(ctx, t.event.Source, t.event.Conv, add.msg)
+		recorded[i] = a.recordFiles(ctx, t, add.msg)
 		got[i] = a.lookupReplied(ctx, t.event.Source, t.event.Conv, add.msg)
 	}
 	t.mu.Lock()

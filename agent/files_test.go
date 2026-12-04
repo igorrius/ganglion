@@ -181,3 +181,20 @@ func TestAdditionFilesAreRecorded(t *testing.T) {
 		t.Fatalf("last user %q", last)
 	}
 }
+
+// file.read is an admin tool: a person who is not the admin keeps the old
+// note and nothing is recorded.
+func TestNonAdminFileIsNotRecorded(t *testing.T) {
+	e := newEnv(t, Config{}, nil)
+	e.admin = false
+	rec := &recorder{}
+	e.deps.Files = rec
+	e.a = New(overDefaults(Config{}), e.deps)
+	e.turn(t, outsideMessage(event.Message{Text: "see this", From: owner, Name: "Igor", Ref: "77", Files: []event.File{report}}))
+	if len(rec.items) != 0 {
+		t.Fatalf("recorded %+v", rec.items)
+	}
+	if last := lastUserRaw(e.smart.requests()[0]); !strings.Contains(last, "you cannot open files yet") {
+		t.Fatalf("last user message %q", last)
+	}
+}
