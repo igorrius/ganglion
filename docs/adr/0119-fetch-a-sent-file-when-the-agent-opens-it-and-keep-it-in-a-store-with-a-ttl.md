@@ -1,9 +1,9 @@
 # ADR-0119: Fetch a sent file when the agent opens it, keep it in a store with a time to live, and read text first
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-04
 - **Deciders:** Igor Artasevych
-- **Spec:** [7.1](../spec.md#71-guaranteed-delivery) (R-DLV-1, R-DLV-10), [7.6](../spec.md#76-action-policies-and-risk-classes) (R-POL-6), [7.12](../spec.md#712-host-commands-and-plans) (R-CMD-8), [10](../spec.md#10-plan-phases-and-gates), [14](../spec.md#14-not-now); [design note](../design/files-sent-to-the-agent-design.md); [ADR-0016](0016-sqlite-migrations.md), [ADR-0045](0045-metrics-in-the-chat-and-attachments-in-the-outbox.md), [ADR-0048](0048-chatlab-over-the-fake-bot-api.md), [ADR-0105](0105-start-p2-with-the-bus-ports-edges-and-http-modules.md)
+- **Spec:** [7.18](../spec.md#718-files-sent-to-the-agent) (R-FILE-1…6), [7.1](../spec.md#71-guaranteed-delivery) (R-DLV-1, R-DLV-10), [7.6](../spec.md#76-action-policies-and-risk-classes) (R-POL-6), [7.12](../spec.md#712-host-commands-and-plans) (R-CMD-8), [10](../spec.md#10-plan-phases-and-gates), [14](../spec.md#14-not-now); [design note](../design/files-sent-to-the-agent-design.md); [ADR-0016](0016-sqlite-migrations.md), [ADR-0045](0045-metrics-in-the-chat-and-attachments-in-the-outbox.md), [ADR-0048](0048-chatlab-over-the-fake-bot-api.md), [ADR-0105](0105-start-p2-with-the-bus-ports-edges-and-http-modules.md)
 
 ## Context
 

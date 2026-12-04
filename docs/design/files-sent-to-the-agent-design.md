@@ -3,9 +3,9 @@
 Notes from a conversation with the owner on 2026-12-04, which takes up
 [#234](https://github.com/igorrius/ganglion/issues/234) and the "Not now"
 item "Reading files and pictures sent to the agent" (owner, 2026-11-03: its
-own brainstorm after M3d). Nothing here is built. The decision is
-[ADR-0119](../adr/0119-fetch-a-sent-file-when-the-agent-opens-it-and-keep-it-in-a-store-with-a-ttl.md),
-proposed.
+own brainstorm after M3d). Nothing here is built. The owner accepted the calls on 2026-12-04
+([ADR-0119](../adr/0119-fetch-a-sent-file-when-the-agent-opens-it-and-keep-it-in-a-store-with-a-ttl.md));
+the requirements are R-FILE-1…6 in [spec 7.18](../spec.md#718-files-sent-to-the-agent).
 
 Marks: **owner** means the owner said it; **call** means the author's
 default, open to the owner's correction.
@@ -202,12 +202,10 @@ A new section, "Files sent to the agent", with requirements `R-FILE-*`:
   read, since the check is on the bytes; a binary file gets "not a text
   file".
 
-## 11. Open questions for the owner
+## 11. Questions the owner answered (2026-12-04)
 
-1. Section 3: fetch on demand (B), or keep every file at receipt (C)?
-2. Section 4: 7 days, 20 MB a file, 1 GB in all?
-3. Section 6: admin only, or also a `family` member for files of their own
-   chat?
-4. ~~Which real files to check on~~: a log file (owner, 2026-12-04).
-5. The phase: this is a milestone of its own taken into P2, beside M8–M11,
-   the way remote MCP servers were taken into P1 (ADR-0097).
+1. Fetch on demand (B); the background fetch (C) stays the upgrade.
+2. 7 days, 20 MB a file, 1 GB in all.
+3. `file.read` is an admin tool, as every tool is today.
+4. Checked on a log file.
+5. A milestone of its own in P2, beside M8–M11.
