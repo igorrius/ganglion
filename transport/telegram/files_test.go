@@ -26,7 +26,7 @@ func TestPhotoWithoutCaptionIsAnEvent(t *testing.T) {
 	if m.Text != "" {
 		t.Fatalf("text %q, want none", m.Text)
 	}
-	want := []event.File{{Kind: event.FilePhoto, Type: "image/jpeg", Size: 98765}}
+	want := []event.File{{Kind: event.FilePhoto, Type: "image/jpeg", Size: 98765, Ref: "big"}}
 	if len(m.Files) != 1 || m.Files[0] != want[0] {
 		t.Fatalf("files %+v, want %+v", m.Files, want)
 	}
@@ -51,7 +51,7 @@ func TestDocumentCarriesNameTypeSize(t *testing.T) {
 	if doc.Text != "the invoice" {
 		t.Fatalf("caption %q", doc.Text)
 	}
-	if want := (event.File{Kind: event.FileDocument, Name: "invoice.pdf", Type: "application/pdf", Size: 1234567}); len(doc.Files) != 1 || doc.Files[0] != want {
+	if want := (event.File{Kind: event.FileDocument, Name: "invoice.pdf", Type: "application/pdf", Size: 1234567, Ref: "d"}); len(doc.Files) != 1 || doc.Files[0] != want {
 		t.Fatalf("document %+v, want %+v", doc.Files, want)
 	}
 	if v := payload(t, c.got()[1]).Files; len(v) != 1 || v[0].Kind != event.FileVoice || v[0].Type != "audio/ogg" {

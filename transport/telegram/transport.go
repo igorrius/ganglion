@@ -56,6 +56,7 @@ type Transport struct {
 	typingEvery time.Duration
 	commands    []transport.Command // listed in the command hints at start
 	files       fileCounter
+	fetched     fetchedCounter
 	groupMsgs   groupCounter
 	intake      IntakeFunc // takes a pasted intake line before the inbox (R-INT-5)
 
@@ -151,6 +152,7 @@ func New(token string, opts ...Option) (*Transport, error) {
 		c:           newClient(cfg.baseURL, token, cfg.hc),
 		log:         cfg.log,
 		files:       newFileCounter(),
+		fetched:     newFetchedCounter(),
 		groupMsgs:   newGroupCounter(),
 		intake:      cfg.intake,
 		now:         cfg.now,
