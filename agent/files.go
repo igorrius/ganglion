@@ -1,18 +1,58 @@
 package agent
 
 import (
+	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
 	"github.com/igorrius/ganglion/event"
+	"github.com/igorrius/ganglion/files"
 	"github.com/igorrius/ganglion/internal/text"
 	"github.com/igorrius/ganglion/tool"
 )
 
 // filesRule is the core rule for files sent to the agent (R-DLV-10).
-const filesRule = `A "[file came: ...]" line means the sender sent a file that you cannot open yet: say so, and answer what you can from their words.`
+const filesRule = `A "[file came: ...]" line means the sender sent a file. A line with an id is a file you can read with file.read (page through a long one with start and length) when the person asks about it or the request needs it. A line without an id is a file you cannot open yet: say so, and answer what you can from their words.`
+
+// FileRecorder records a file of a message under the node's id (files.Store).
+// Recording the same file of the same message again gives the same id.
+type FileRecorder interface {
+	Record(ctx context.Context, it files.Item) (string, error)
+}
+
+// NoFiles is the FileRecorder of an agent with no file store: no file gets
+// an id, so every file keeps the note that it cannot be opened.
+type NoFiles struct{}
+
+// Record implements FileRecorder.
+func (NoFiles) Record(context.Context, files.Item) (string, error) { return "", nil }
+
+// recordFiles returns m with each file that has a channel reference
+// recorded and its ID set (R-FILE-1, R-FILE-6). A failure is logged and
+// that file keeps no id, so the note says it cannot be opened: a message is
+// never lost over it. The slice of m is not changed.
+func (a *Agent) recordFiles(ctx context.Context, source, conv string, m event.Message) event.Message {
+	if len(m.Files) == 0 {
+		return m
+	}
+	m.Files = slices.Clone(m.Files)
+	for i, f := range m.Files {
+		if f.Ref == "" {
+			continue
+		}
+		id, err := a.d.Files.Record(ctx, files.Item{Conv: conv, MsgRef: m.Ref, Sender: m.From, Channel: source,
+			ChannelRef: f.Ref, Kind: string(f.Kind), Name: f.Name, MIME: f.Type, Size: f.Size})
+		if err != nil {
+			a.log.Warn("agent: record file", "conv", conv, "kind", f.Kind, "err", err)
+			continue
+		}
+		m.Files[i].ID = id
+	}
+	return m
+}
 
 // sourceFileName is the outside source of a file's name (R-DLV-10).
 const sourceFileName = "file name"
@@ -35,7 +75,11 @@ func fileNotes(fs []event.File) (notes string, named bool) {
 		if !mimeType.MatchString(typ) {
 			typ = "unknown type"
 		}
-		fmt.Fprintf(&b, "\n[file came: %s, %s, %s; you cannot open files yet", fileKind(f.Kind), typ, fileSize(f.Size))
+		if f.ID != "" && f.Kind == event.FileDocument {
+			fmt.Fprintf(&b, "\n[file came: %s, %s, %s, id %s", fileKind(f.Kind), typ, fileSize(f.Size), f.ID)
+		} else {
+			fmt.Fprintf(&b, "\n[file came: %s, %s, %s; you cannot open files yet", fileKind(f.Kind), typ, fileSize(f.Size))
+		}
 		if name := cleanName(f.Name); name != "" {
 			b.WriteString("; its name: " + tool.WrapExternal(sourceFileName, name))
 			named = true

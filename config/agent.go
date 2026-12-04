@@ -15,6 +15,7 @@ import (
 	"github.com/igorrius/ganglion/core"
 	"github.com/igorrius/ganglion/diag"
 	"github.com/igorrius/ganglion/edgeadmin"
+	"github.com/igorrius/ganglion/files"
 	"github.com/igorrius/ganglion/groups"
 	"github.com/igorrius/ganglion/host"
 	"github.com/igorrius/ganglion/internal/buildinfo"
@@ -79,11 +80,10 @@ func agentParts(i do.Injector) (agent.Config, agent.Deps) {
 	b := do.MustInvoke[Bootstrap](i)
 	cfg := agent.DefaultConfig()
 	cfg.DailyTurns, cfg.DailyTokens, cfg.SessionIdle, cfg.Location = b.Agent.DailyTurns, b.Agent.DailyTokens, b.Agent.SessionIdle, b.Agent.TZ
-	cfg.CallTimeout, cfg.TurnTimeout = b.Timeouts.Call, b.Timeouts.Turn
+	cfg.CallTimeout, cfg.TurnTimeout, cfg.Home = b.Timeouts.Call, b.Timeouts.Turn, commandHome()
 	if b.Timeouts.Steps > 0 {
 		cfg.MaxSteps = b.Timeouts.Steps
 	}
-	cfg.Home = commandHome()
 	cfg.Review, cfg.ReviewQuiet = reviewOn(i), b.Agent.Memory.Quiet
 	return cfg, agent.Deps{
 		States:    do.MustInvoke[*sqlqueue.Queue](i),
@@ -121,6 +121,7 @@ func agentParts(i do.Injector) (agent.Config, agent.Deps) {
 		Private:         telegram.PrivateConv,
 		Reviews:         reviews(i),
 		Review:          do.MustInvoke[Remembering](i).Review,
+		Files:           do.MustInvoke[*files.Store](i),
 		SystemJobs:      do.MustInvoke[Remembering](i).Jobs,
 		Restart:         do.MustInvoke[agent.RestartFunc](i),
 		RestartNote:     do.MustInvoke[restart.Asker](i),

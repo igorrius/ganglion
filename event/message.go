@@ -77,6 +77,10 @@ type File struct {
 	// Ref is the channel's own id for the file (Telegram's file_id), what
 	// a fetch from the channel needs. It is never shown to the model.
 	Ref string `json:"ref,omitempty"`
+	// ID is the node's own id of the file, set by the agent when it records
+	// the file as its message becomes a turn; empty until then. It is what
+	// the model passes to file.read.
+	ID string `json:"id,omitempty"`
 }
 
 // Decision is the payload of an event of kind "decision": a person pressed

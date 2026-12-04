@@ -188,8 +188,11 @@ type Deps struct {
 	// Review stores what a review found and tells the owner; NoReview
 	// when unset.
 	Review Review
-	Now    func() time.Time
-	Log    *slog.Logger
+	// Files records the files of a message as it becomes a turn and gives
+	// each its id (R-FILE-1); NoFiles when unset.
+	Files FileRecorder
+	Now   func() time.Time
+	Log   *slog.Logger
 }
 
 // Languages is what the agent needs of a person's language (language.Store).
@@ -321,6 +324,9 @@ func New(cfg Config, d Deps) *Agent {
 	d = withOwnModules(d)
 	if d.Inbox == nil {
 		d.Inbox = NoInbox{}
+	}
+	if d.Files == nil {
+		d.Files = NoFiles{}
 	}
 	if d.Switch == nil {
 		d.Switch = NoSwitch{}

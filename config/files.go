@@ -2,6 +2,7 @@ package config
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -25,13 +26,21 @@ func FileFetch() do.Provider[files.FetchFunc] {
 
 // TelegramFileFetch is the fetch of a node with the Telegram transport: a
 // file Telegram sent is fetched through it; any other channel's is
-// unavailable.
+// unavailable. The transport is taken at the first fetch, from the root
+// scope, not when the function is built: the store is wanted by the agent's
+// tools, and the transport by the agent's commands, so taking it here would
+// be a cycle, and the scope a provider gets carries the invoker chain of its
+// build, which a later lookup would read as one too.
 func TelegramFileFetch() do.Provider[files.FetchFunc] {
 	return func(i do.Injector) (files.FetchFunc, error) {
-		tr := do.MustInvoke[*telegram.Transport](i)
+		root := i.RootScope()
 		return func(ctx context.Context, channel, ref string, w io.Writer, limit int64) error {
 			if channel != telegram.Name {
 				return files.ErrUnavailable
+			}
+			tr, err := do.Invoke[*telegram.Transport](root)
+			if err != nil {
+				return fmt.Errorf("config: telegram transport for a file: %w", err)
 			}
 			return tr.FetchFile(ctx, ref, w, limit)
 		}, nil

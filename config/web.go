@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/igorrius/ganglion/agent"
+	"github.com/igorrius/ganglion/files"
 	"github.com/igorrius/ganglion/links"
 	"github.com/igorrius/ganglion/modstore"
 	"github.com/igorrius/ganglion/modstore/release"
@@ -86,17 +87,17 @@ func DuckDuckGoSearch() do.Provider[web.Searcher] {
 	return func(do.Injector) (web.Searcher, error) { return web.NewDuckDuckGo(), nil }
 }
 
-// Reading is the web tools the agent has: web.fetch always, web.search
-// when a backend is on.
+// Reading is the tools that read outside content for the agent: web.fetch
+// and file.read always, web.search when a backend is on.
 type Reading struct {
 	Tools []tool.Handler
 }
 
-// Read provides the web tools. The search backend is Brave with a key,
+// Read provides the reading tools. The search backend is Brave with a key,
 // DuckDuckGo without one; agent.search.mode: off leaves web.search out.
 func Read() do.Provider[Reading] {
 	return func(i do.Injector) (Reading, error) {
-		tools := []tool.Handler{builtin.NewWebFetch(do.MustInvoke[*web.Fetcher](i))}
+		tools := []tool.Handler{builtin.NewWebFetch(do.MustInvoke[*web.Fetcher](i)), builtin.NewFileRead(do.MustInvoke[*files.Store](i))}
 		b := do.MustInvoke[Bootstrap](i)
 		if b.Agent.SearchOff {
 			return Reading{Tools: tools}, nil

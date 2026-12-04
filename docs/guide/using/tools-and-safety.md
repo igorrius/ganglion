@@ -9,6 +9,10 @@ Only the admin's private chat gets tools. Group members get plain conversation.
 - **Search.** Uses Brave if you set `agent.search.brave_key`, DuckDuckGo otherwise. Set `agent.search.mode: off` to give the agent no search.
 - **Reading pages.** Only `http` and `https`, never private or local addresses, with size and time limits. A page you gave in your message, or one that came from search results, is read without asking. A page address the agent made up itself needs your approval.
 
+## Files you send
+
+The agent reads text files you send it in the chat: logs, CSV, Markdown, source code and the like, up to the size limit. Long files are read in pages, so ask about the part you care about. A file is fetched when the agent opens it and kept for the time set by `files.keep` (see [Configuration](../running/configuration.md#files)). The agent cannot read pictures, PDFs or other binary files yet; it says so. What a file holds is treated like a web page: the agent reads it as data, and the session is marked as having outside content (see [Tainted sessions](#tainted-sessions)).
+
 ## Host commands
 
 The agent can run commands as the node's user, with no shell, inside a sandbox. Each command falls into one of three classes. The model cannot choose the class.
