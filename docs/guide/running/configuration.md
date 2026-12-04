@@ -152,6 +152,23 @@ mcp:
 | `review.quiet` | `10m` | How long the chat is silent before it is reviewed. |
 | `archive_days` | `90` | How many days an ended conversation stays in the archive, where `/resume` and the agent's search of past chats find it. A conversation the agent has not reviewed yet stays until it is. Facts the agent remembers are kept. `off` keeps every conversation. |
 
+## files
+
+The files people send to the assistant. A file is fetched from the chat only when the assistant opens it, and kept for a while so that a second look does not fetch it again. Only a host edit changes this section: the assistant cannot. The bytes are kept in the `files` folder beside the database, and `host.stats` shows them as `received files`. They are not part of the backup: the chat still holds the file. The record of each file is in the backup.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `keep` | `168h` | How long a file's bytes stay. After that the record stays, and the file is fetched again if the assistant opens it. `off` keeps the bytes until `max_total` pushes them out. |
+| `max_size` | `20MiB` | The biggest file the node fetches. Bigger files are not fetched. |
+| `max_total` | `1GiB` | The most the bytes of all received files take, at least `max_size`. Past it the oldest bytes are removed first. |
+
+```yaml
+files:
+  keep: 72h
+  max_size: 10MiB
+  max_total: 512MiB
+```
+
 ## update
 
 | Key | Default | Meaning |

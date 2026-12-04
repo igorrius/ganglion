@@ -24,7 +24,7 @@ import (
 const leftoverAge = 24 * time.Hour
 
 // tempPrefixes are the names the node gives its temporary folders.
-var tempPrefixes = []string{"ganglion-claude-", "ganglion-mcp-", "ganglion-skill-", "ganglion-sandbox-", "ganglion-build-"}
+var tempPrefixes = []string{filesTempPrefix, "ganglion-claude-", "ganglion-mcp-", "ganglion-skill-", "ganglion-sandbox-", "ganglion-build-"}
 
 // Places provides the node's places on disk, the one list host.stats and the
 // janitor read. A list with an aged place that would empty a shared folder
@@ -40,6 +40,13 @@ func Places() do.Provider[[]host.Place] {
 		}
 		if releases, ok := update.DirFor(b.DB); ok {
 			ps = append(ps, host.Place{Name: host.PlaceReleases, Path: releases})
+		}
+		if b.DB != "" && b.DB != memoryDB {
+			dir, err := filesDir(b)
+			if err != nil {
+				return nil, err
+			}
+			ps = append(ps, host.Place{Name: host.PlaceFiles, Path: dir, MaxAge: time.Duration(b.Settings.Files.Keep)})
 		}
 		if b.LogDir != "" {
 			ps = append(ps, host.Place{Name: host.PlaceLogs, Path: b.LogDir})

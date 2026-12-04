@@ -10,6 +10,29 @@ import (
 	"github.com/igorrius/ganglion/settings"
 )
 
+func TestFilesSection(t *testing.T) {
+	d := settings.Default().Files
+	if time.Duration(d.Keep) != 7*24*time.Hour || d.MaxSize != 20<<20 || d.MaxTotal != 1<<30 {
+		t.Fatalf("defaults %+v", d)
+	}
+	f, err := settings.Parse([]byte("files:\n  keep: 72h\n  max_size: 10MiB\n  max_total: 512MiB\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if time.Duration(f.Files.Keep) != 72*time.Hour || f.Files.MaxSize != 10<<20 || f.Files.MaxTotal != 512<<20 {
+		t.Fatalf("files %+v", f.Files)
+	}
+	f, err = settings.Parse([]byte("files:\n  max_size: 1MiB\n"))
+	if err != nil || f.Files.MaxSize != 1<<20 || f.Files.MaxTotal != 1<<30 {
+		t.Fatalf("a part of the section keeps the other defaults: %+v, %v", f.Files, err)
+	}
+	for _, src := range []string{"files:\n  max_size: 0\n", "files:\n  max_size: 2GiB\n", "files:\n  max_size: big\n", "files:\n  keep: soon\n", "files:\n  ttl: 1h\n"} {
+		if _, err := settings.Parse([]byte(src)); err == nil {
+			t.Errorf("%q was accepted", src)
+		}
+	}
+}
+
 func TestUnknownKeyNamesThePath(t *testing.T) {
 	_, err := settings.Parse([]byte("agent:\n  limits:\n    daily_turnz: 3\n"))
 	if err == nil || !strings.Contains(err.Error(), "agent.limits") || !strings.Contains(err.Error(), "daily_turnz") {

@@ -26,6 +26,7 @@ const (
 	PlaceClaude    PlaceName = "claude work folder"
 	PlaceTemp      PlaceName = "leftovers in the temp folder"
 	PlaceBuilds    PlaceName = "module builds"
+	PlaceFiles     PlaceName = "received files"
 )
 
 // maxEntries caps the files one measure walks, so a huge tree cannot hold

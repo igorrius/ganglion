@@ -170,6 +170,18 @@ memory:
   # topics are kept.
   archive_days: 90
 
+# The files people send to the agent. The node fetches one only when the agent
+# opens it, and keeps it for a while.
+files:
+  # How long a file's bytes stay on the node. The record stays, and the file
+  # is fetched again when the agent opens it. off keeps them until max_total
+  # pushes them out.
+  keep: 168h
+  # The biggest file the node fetches.
+  max_size: 20MiB
+  # The most the bytes of all received files take; past it the oldest go first.
+  max_total: 1GiB
+
 # How the node follows its own releases.
 update:
   # Once a day, ask for a newer release and tell the admins once per version.

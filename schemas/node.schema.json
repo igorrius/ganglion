@@ -32,6 +32,7 @@
     "mcp": { "description": "The remote MCP servers the admin connected from the chat, and the intake page's address (R-MCP-2). It applies at once; mcp.connect, mcp.rule and /mcp write it, config.propose never does.", "$ref": "#/$defs/mcp" },
     "memory": { "description": "The agent's long-term memory by topic (M5, R-MEM-6–9).", "$ref": "#/$defs/memory" },
     "update": { "description": "How the node follows the core releases (R-UPD-6).", "$ref": "#/$defs/update" },
+    "files": { "description": "The files people send to the agent: how long their bytes stay on the node and how much room they take (R-FILE-2). Only the host edits this section: the agent cannot change it.", "$ref": "#/$defs/files" },
     "backup": { "description": "The daily encrypted backup to an S3-compatible bucket (R-BAK-4). Missing means backups are off. Only the host edits this section: the agent cannot change it.", "$ref": "#/$defs/backup" },
     "bus": { "description": "The node's message bus (R-BUS-1): the NATS server the node runs inside its process, or one the operator runs. Only the host edits this section: the agent cannot change it.", "$ref": "#/$defs/bus" },
     "edge": { "description": "The edge role (--roles edge): the edge's name, the core's bus it links to, and how often it sends its metrics. Only the host edits this section: the agent cannot change it.", "$ref": "#/$defs/edge" }
@@ -119,6 +120,27 @@
           "description": "The time of day, in node.tz, the backup runs at: HH:MM. Without it, 03:00.",
           "type": "string",
           "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "keep": {
+          "description": "How long a file's bytes stay on the node. The record of the file stays, and the file is fetched again when the agent opens it. off keeps the bytes until max_total pushes them out.",
+          "$ref": "#/$defs/duration",
+          "default": "168h"
+        },
+        "max_size": {
+          "description": "The biggest file the node fetches, such as 20MiB. A bigger file is not fetched.",
+          "$ref": "#/$defs/size",
+          "default": "20MiB"
+        },
+        "max_total": {
+          "description": "The most the bytes of all received files take, such as 1GiB. Past it the oldest bytes are removed first. At least max_size.",
+          "$ref": "#/$defs/size",
+          "default": "1GiB"
         }
       }
     },
