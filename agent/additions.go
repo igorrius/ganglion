@@ -147,13 +147,15 @@ func decodeMessage(payload json.RawMessage) (event.Message, bool) {
 // read before t.mu is taken: that is I/O.
 func (a *Agent) join(ctx context.Context, t *turn, msgs, added []provider.Message, adds []additionMsg) (allMsgs, allAdded []provider.Message) {
 	got := make([]repliedRow, len(adds))
+	recorded := make([]event.Message, len(adds))
 	for i, add := range adds {
+		recorded[i] = a.recordFiles(ctx, t, add.msg)
 		got[i] = a.lookupReplied(ctx, t.event.Source, t.event.Conv, add.msg)
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for i, add := range adds {
-		content, outside := userContent(add.msg, a.classifyReply(ctx, t, add.msg, got[i]))
+		content, outside := userContent(recorded[i], a.classifyReply(ctx, t, recorded[i], got[i]))
 		if outside {
 			t.state.Tainted = true
 		}

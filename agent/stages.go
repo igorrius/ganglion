@@ -53,6 +53,7 @@ func (a *Agent) answer(ctx context.Context, t *turn) (bool, error) {
 	}
 	a.report(t, t.refs[0], event.StageThinking)
 	note := a.classifyReply(ctx, t, t.msg, a.lookupReplied(ctx, t.event.Source, t.event.Conv, t.msg))
+	t.msg = a.recordFiles(ctx, t, t.msg)
 	content, outside := userContent(t.msg, note)
 	if outside {
 		t.state.Tainted = true // before the model runs: its calls in this turn see it
