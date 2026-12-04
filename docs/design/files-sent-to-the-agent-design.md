@@ -196,8 +196,11 @@ A new section, "Files sent to the agent", with requirements `R-FILE-*`:
 - The chat lab: a scenario sends a CSV as a document; the agent answers
   from its rows; the session is tainted; a second read does not call
   `getFile` again; after `files.keep` the file is fetched again.
-- A live check on the test bot: a small CSV and a Markdown file; a
-  binary file gets "not a text file".
+- A live check on the test bot on a log file (owner, 2026-12-04): a log
+  larger than one page, so the agent pages through it and finds the lines
+  asked for; a log Telegram labels `application/octet-stream` is still
+  read, since the check is on the bytes; a binary file gets "not a text
+  file".
 
 ## 11. Open questions for the owner
 
@@ -205,6 +208,6 @@ A new section, "Files sent to the agent", with requirements `R-FILE-*`:
 2. Section 4: 7 days, 20 MB a file, 1 GB in all?
 3. Section 6: admin only, or also a `family` member for files of their own
    chat?
-4. Which real files to check on (the owner's cases).
+4. ~~Which real files to check on~~: a log file (owner, 2026-12-04).
 5. The phase: this is a milestone of its own taken into P2, beside M8–M11,
    the way remote MCP servers were taken into P1 (ADR-0097).
