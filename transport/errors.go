@@ -18,6 +18,14 @@ var ErrPermanent = errors.New("transport: permanent failure")
 // press itself, since no handler will.
 var ErrDropped = errors.New("transport: event dropped")
 
+// ErrFileTooBig is what fetching a file returns, wrapped, when the file is
+// larger than the limit the caller gave, or than the channel serves.
+var ErrFileTooBig = errors.New("transport: file is too big")
+
+// ErrFileGone is what fetching a file returns, wrapped, when the channel no
+// longer has the file or does not know the reference.
+var ErrFileGone = errors.New("transport: file is gone")
+
 // RetryAfterError is returned when the channel asks the sender to wait
 // (Telegram's 429 with retry_after). The sender pauses the whole transport
 // for After and does not count it as a failed attempt.

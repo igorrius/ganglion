@@ -74,6 +74,9 @@ type File struct {
 	Name string   `json:"name,omitempty"` // as the sender named it
 	Type string   `json:"type,omitempty"` // MIME type the channel reports
 	Size int64    `json:"size,omitempty"` // bytes
+	// Ref is the channel's own id for the file (Telegram's file_id), what
+	// a fetch from the channel needs. It is never shown to the model.
+	Ref string `json:"ref,omitempty"`
 }
 
 // Decision is the payload of an event of kind "decision": a person pressed

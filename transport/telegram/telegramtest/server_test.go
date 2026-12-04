@@ -258,3 +258,68 @@ func TestMentionCountsUTF16Units(t *testing.T) {
 		t.Fatalf("entities %v", got)
 	}
 }
+
+func getFile(t *testing.T, s *Server, tok, path string) (int, string) {
+	t.Helper()
+	resp, err := http.Get(s.URL() + "/file/bot" + tok + "/" + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var b bytes.Buffer
+	_, _ = b.ReadFrom(resp.Body)
+	return resp.StatusCode, b.String()
+}
+
+func TestGetFileAndTheFileRoute(t *testing.T) {
+	s := NewServer(t, token)
+	s.AddFile("doc1", []byte("a,b\n1,2\n"))
+	a := post(t, s, token, "getFile", map[string]any{"file_id": "doc1"})
+	var f struct {
+		FilePath string `json:"file_path"`
+		FileSize int64  `json:"file_size"`
+	}
+	if err := json.Unmarshal(a.Result, &f); err != nil || !a.OK || f.FileSize != 8 || f.FilePath == "" {
+		t.Fatalf("getFile = %+v %+v %v", a, f, err)
+	}
+	if code, body := getFile(t, s, token, f.FilePath); code != http.StatusOK || body != "a,b\n1,2\n" {
+		t.Fatalf("file route = %d %q", code, body)
+	}
+	if s.Calls("file") != 1 {
+		t.Fatalf("file route calls = %d", s.Calls("file"))
+	}
+}
+
+func TestGetFileUnknownID(t *testing.T) {
+	s := NewServer(t, token)
+	a := post(t, s, token, "getFile", map[string]any{"file_id": "nope"})
+	if a.OK || a.ErrorCode != http.StatusBadRequest || a.Description != "Bad Request: invalid file_id" {
+		t.Fatalf("answer = %+v", a)
+	}
+}
+
+func TestFileRouteRefusals(t *testing.T) {
+	s := NewServer(t, token)
+	s.AddFile("doc1", []byte("x"))
+	if code, _ := getFile(t, s, "7001:wrong", "files/doc1"); code != http.StatusUnauthorized {
+		t.Fatalf("wrong token = %d", code)
+	}
+	if code, _ := getFile(t, s, token, "files/other"); code != http.StatusNotFound {
+		t.Fatalf("unknown file = %d", code)
+	}
+	if code, _ := getFile(t, s, token, "doc1"); code != http.StatusNotFound {
+		t.Fatalf("path without the prefix = %d", code)
+	}
+}
+
+func TestAddFileReporting(t *testing.T) {
+	s := NewServer(t, token)
+	s.AddFileReporting("big", []byte("abcdef"), 2)
+	s.AddFileReporting("none", []byte("abcdef"), -1)
+	if a := post(t, s, token, "getFile", map[string]any{"file_id": "big"}); !bytes.Contains(a.Result, []byte(`"file_size":2`)) {
+		t.Fatalf("reported size: %s", a.Result)
+	}
+	if a := post(t, s, token, "getFile", map[string]any{"file_id": "none"}); bytes.Contains(a.Result, []byte("file_size")) {
+		t.Fatalf("size reported: %s", a.Result)
+	}
+}
