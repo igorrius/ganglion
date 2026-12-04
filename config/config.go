@@ -48,7 +48,7 @@ var Core = do.Package(
 	do.Lazy(UpdateCheckComponents()), do.LazyNamed(updateCheck, UpdateCheck()), do.EagerNamed(updateCheckNone, UpdateChecks(nil)),
 	do.Lazy(BackupComponents()), do.LazyNamed(backupDaily, BackupDaily()), do.EagerNamed(backupNone, Backups(nil)),
 	do.Lazy(Updater()), do.LazyNamed(updaterReleases, UpdaterReleases()), do.EagerNamed(updaterNone, agent.Updater(agent.NoUpdater{})),
-	do.Lazy(FileFetch()), do.LazyNamed(fetchUnavailable, NoFileFetch()),
+	do.Lazy(FileFetch()), do.LazyNamed(fetchUnavailable, NoFileFetch()), do.LazyNamed(fetchTelegram, TelegramFileFetch()),
 	// The search backends; Read picks one, or none.
 	do.LazyNamed(searchBrave, BraveSearch()), do.LazyNamed(searchDuckDuckGo, DuckDuckGoSearch()),
 )
@@ -92,42 +92,43 @@ func Run(ctx context.Context, roles []node.Role, b Bootstrap, logger *slog.Logge
 // Names of the implementations of the extension points. do names are
 // shared by all types, so each one is unique.
 const (
-	handlerAgent       = "handler.agent"       // the model-driven agent
-	handlerEcho        = "handler.echo"        // the M2 echo bot
-	giveUpAgent        = "giveup.agent"        // an apology and an admin alert
-	giveUpNone         = "giveup.none"         // give up silently
-	turnHookTyping     = "turnhook.typing"     // "typing…" in Telegram
-	turnHookNone       = "turnhook.none"       // nothing around a turn
-	statusTelegram     = "status.telegram"     // Telegram's reactions show the stages
-	statusNone         = "status.none"         // nothing shows them
-	reactionsTelegram  = "reactions.telegram"  // the Reactor runs
-	reactionsNone      = "reactions.none"      // nothing to run
-	transportsTelegram = "transports.telegram" // Telegram
-	transportsNone     = "transports.none"     // no transport
-	housekeepingAgent  = "housekeeping.agent"  // prune the tool-call journal, expire confirmations
-	housekeepingNone   = "housekeeping.none"   // nothing to clean up
-	searchBrave        = "search.brave"        // the Brave Search API, with BRAVE_API_KEY
-	searchDuckDuckGo   = "search.duckduckgo"   // DuckDuckGo's HTML results, no key
-	schedulersAgent    = "schedulers.agent"    // the agent's reminders and tasks
-	schedulersNone     = "schedulers.none"     // nothing runs on a schedule
-	inboundTelegram    = "inbound.telegram"    // Telegram polling
-	inboundWebhook     = "inbound.webhook"     // Telegram's webhook on the public listener
-	inboundNone        = "inbound.none"        // nothing brings messages in
-	listenersHTTP      = "listeners.http"      // the public listener
-	listenersNone      = "listeners.none"      // no public entry
-	commandsAgent      = "commands.agent"      // the agent's command table as command hints
-	commandsNone       = "commands.none"       // no command hints
-	watchTelegram      = "watch.telegram"      // Telegram's polling in /status
-	watchNone          = "watch.none"          // no transport in /status
-	updateWatch        = "update.watch"        // confirm a new version, tell the admins
-	updateNone         = "update.none"         // a node that never updated
-	updateCheck        = "update.check"        // the daily check for a newer release
-	updateCheckNone    = "update.check.none"   // update.check is off, or the node keeps nothing on disk
-	backupDaily        = "backup.daily"        // the daily backup to the bucket
-	backupNone         = "backup.none"         // no backup section, or a node that keeps nothing on disk
-	updaterReleases    = "updater.releases"    // /update over GitHub's releases
-	updaterNone        = "updater.none"        // a node with no releases folder
-	fetchUnavailable   = "files.fetch.none"    // no channel gives a received file's bytes yet
+	handlerAgent       = "handler.agent"        // the model-driven agent
+	handlerEcho        = "handler.echo"         // the M2 echo bot
+	giveUpAgent        = "giveup.agent"         // an apology and an admin alert
+	giveUpNone         = "giveup.none"          // give up silently
+	turnHookTyping     = "turnhook.typing"      // "typing…" in Telegram
+	turnHookNone       = "turnhook.none"        // nothing around a turn
+	statusTelegram     = "status.telegram"      // Telegram's reactions show the stages
+	statusNone         = "status.none"          // nothing shows them
+	reactionsTelegram  = "reactions.telegram"   // the Reactor runs
+	reactionsNone      = "reactions.none"       // nothing to run
+	transportsTelegram = "transports.telegram"  // Telegram
+	transportsNone     = "transports.none"      // no transport
+	housekeepingAgent  = "housekeeping.agent"   // prune the tool-call journal, expire confirmations
+	housekeepingNone   = "housekeeping.none"    // nothing to clean up
+	searchBrave        = "search.brave"         // the Brave Search API, with BRAVE_API_KEY
+	searchDuckDuckGo   = "search.duckduckgo"    // DuckDuckGo's HTML results, no key
+	schedulersAgent    = "schedulers.agent"     // the agent's reminders and tasks
+	schedulersNone     = "schedulers.none"      // nothing runs on a schedule
+	inboundTelegram    = "inbound.telegram"     // Telegram polling
+	inboundWebhook     = "inbound.webhook"      // Telegram's webhook on the public listener
+	inboundNone        = "inbound.none"         // nothing brings messages in
+	listenersHTTP      = "listeners.http"       // the public listener
+	listenersNone      = "listeners.none"       // no public entry
+	commandsAgent      = "commands.agent"       // the agent's command table as command hints
+	commandsNone       = "commands.none"        // no command hints
+	watchTelegram      = "watch.telegram"       // Telegram's polling in /status
+	watchNone          = "watch.none"           // no transport in /status
+	updateWatch        = "update.watch"         // confirm a new version, tell the admins
+	updateNone         = "update.none"          // a node that never updated
+	updateCheck        = "update.check"         // the daily check for a newer release
+	updateCheckNone    = "update.check.none"    // update.check is off, or the node keeps nothing on disk
+	backupDaily        = "backup.daily"         // the daily backup to the bucket
+	backupNone         = "backup.none"          // no backup section, or a node that keeps nothing on disk
+	updaterReleases    = "updater.releases"     // /update over GitHub's releases
+	updaterNone        = "updater.none"         // a node with no releases folder
+	fetchUnavailable   = "files.fetch.none"     // no channel gives a received file's bytes
+	fetchTelegram      = "files.fetch.telegram" // Telegram gives the files it sent
 )
 
 // agentOn reports whether the settings turn the agent on: the file has a

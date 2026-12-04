@@ -176,3 +176,5 @@ edgeadmin/**
 edgejoin/**
 agent/edges_cmd.go
 edge/**
+files/**
+config/files.go

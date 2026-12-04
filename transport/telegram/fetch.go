@@ -55,13 +55,13 @@ func (f fetchedCounter) add(ctx context.Context, result string, bytes int64) {
 }
 
 // FetchFile writes the file the channel knows as ref (a file_id taken from
-// event.File.Ref) to w, at most max bytes. A file that is larger, by what
+// event.File.Ref) to w, at most limit bytes. A file that is larger, by what
 // Telegram reports or by what it sends, gives transport.ErrFileTooBig,
 // and one the channel does not have gives transport.ErrFileGone; w may
-// then hold the first max bytes. No error holds the bot token or the file's
+// then hold the first limit bytes. No error holds the bot token or the file's
 // URL.
-func (t *Transport) FetchFile(ctx context.Context, ref string, w io.Writer, max int64) error {
-	n, err := t.c.fetchFile(ctx, ref, w, max)
+func (t *Transport) FetchFile(ctx context.Context, ref string, w io.Writer, limit int64) error {
+	n, err := t.c.fetchFile(ctx, ref, w, limit)
 	result := fetchOK
 	switch {
 	case errors.Is(err, transport.ErrFileTooBig):
@@ -83,7 +83,7 @@ type fileMeta struct {
 
 // fetchFile asks where the file is and downloads it, returning the bytes
 // written to w.
-func (c *client) fetchFile(ctx context.Context, ref string, w io.Writer, max int64) (int64, error) {
+func (c *client) fetchFile(ctx context.Context, ref string, w io.Writer, limit int64) (int64, error) {
 	if ref == "" {
 		return 0, fmt.Errorf("telegram: fetch file: empty reference: %w", transport.ErrFileGone)
 	}
@@ -93,14 +93,14 @@ func (c *client) fetchFile(ctx context.Context, ref string, w io.Writer, max int
 	}{ref}, &meta); err != nil {
 		return 0, fileError(err)
 	}
-	if meta.FileSize > max {
-		return 0, fmt.Errorf("telegram: fetch file: reported %d bytes, limit %d: %w", meta.FileSize, max, transport.ErrFileTooBig)
+	if meta.FileSize > limit {
+		return 0, fmt.Errorf("telegram: fetch file: reported %d bytes, limit %d: %w", meta.FileSize, limit, transport.ErrFileTooBig)
 	}
 	u, err := c.fileURL(meta.FilePath)
 	if err != nil {
 		return 0, err
 	}
-	return c.download(ctx, u, w, max)
+	return c.download(ctx, u, w, limit)
 }
 
 // fileError maps the Bot API's answers about a file to the transport's
@@ -135,8 +135,8 @@ func (c *client) fileURL(path string) (string, error) {
 }
 
 // download GETs u, traced and timed like an API call, and copies at most
-// max bytes of the body to w.
-func (c *client) download(ctx context.Context, u string, w io.Writer, max int64) (n int64, err error) {
+// limit bytes of the body to w.
+func (c *client) download(ctx context.Context, u string, w io.Writer, limit int64) (n int64, err error) {
 	ctx, span := c.tracer.Start(ctx, "telegram "+methodFile, trace.WithSpanKind(trace.SpanKindClient))
 	started, code := time.Now(), "error"
 	defer func() {
@@ -163,13 +163,13 @@ func (c *client) download(ctx context.Context, u string, w io.Writer, max int64)
 	case resp.StatusCode != http.StatusOK:
 		return 0, fmt.Errorf("telegram: %s: %d %s", methodFile, resp.StatusCode, http.StatusText(resp.StatusCode))
 	}
-	n, err = io.Copy(w, io.LimitReader(resp.Body, max))
+	n, err = io.Copy(w, io.LimitReader(resp.Body, limit))
 	if err != nil {
 		return n, c.failDownload(err)
 	}
 	var probe [1]byte
 	if m, _ := io.ReadFull(resp.Body, probe[:]); m > 0 {
-		return n, fmt.Errorf("telegram: fetch file: more than %d bytes: %w", max, transport.ErrFileTooBig)
+		return n, fmt.Errorf("telegram: fetch file: more than %d bytes: %w", limit, transport.ErrFileTooBig)
 	}
 	return n, nil
 }
@@ -177,8 +177,7 @@ func (c *client) download(ctx context.Context, u string, w io.Writer, max int64)
 // failDownload is fail for the download: the *url.Error around a transport
 // failure holds the whole URL, so only what it wraps is kept.
 func (c *client) failDownload(err error) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
+	if ue, ok := errors.AsType[*url.Error](err); ok {
 		err = fmt.Errorf("%w", ue.Err)
 	}
 	return c.fail(methodFile, err)

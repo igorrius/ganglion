@@ -283,6 +283,17 @@ func (f File) check() error {
 			return pathError(c.path, c.reason)
 		}
 	}
+	if err := f.checkSections(); err != nil {
+		return err
+	}
+	if f.Models != nil {
+		return f.Models.check("models")
+	}
+	return nil
+}
+
+// checkSections checks the sections that have their own rules.
+func (f File) checkSections() error {
 	if err := checkGroups(f.Telegram.Groups); err != nil {
 		return err
 	}
@@ -308,9 +319,6 @@ func (f File) check() error {
 	}
 	if err := f.Bus.check(); err != nil {
 		return err
-	}
-	if f.Models != nil {
-		return f.Models.check("models")
 	}
 	return nil
 }

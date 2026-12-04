@@ -244,9 +244,7 @@ func TestConcurrentOpensOfOneFileAgree(t *testing.T) {
 	k.rem.data["telegram:F1"] = []byte("hello")
 	var wg sync.WaitGroup
 	for range 8 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			o, err := k.store.Open(ctx, "telegram:user:1", id)
 			if err != nil {
 				t.Error(err)
@@ -255,7 +253,7 @@ func TestConcurrentOpensOfOneFileAgree(t *testing.T) {
 			if got := read(t, o); got != "hello" {
 				t.Errorf("read %q", got)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if left, _ := filepath.Glob(filepath.Join(k.dir, ".fetch-*")); len(left) != 0 {

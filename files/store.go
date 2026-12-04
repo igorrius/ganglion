@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"sort"
 	"time"
+
+	"github.com/igorrius/ganglion/transport"
 )
 
 // ErrTooBig means the file is over files.max_size: its reported size, or
@@ -32,12 +34,12 @@ func (e *fetchError) Error() string { return ErrUnavailable.Error() }
 // Unwrap makes errors.Is match ErrUnavailable and the cause.
 func (e *fetchError) Unwrap() []error { return []error{ErrUnavailable, e.cause} }
 
-// FetchFunc writes the bytes of a file the channel holds to w, at most max of
+// FetchFunc writes the bytes of a file the channel holds to w, at most limit of
 // them: a channel that has more returns ErrTooBig, or just keeps writing and
 // the store cuts it off. The channel and ref are those recorded with the
 // file. An error other than ErrTooBig and a cancelled context means the
 // channel could not give the file.
-type FetchFunc func(ctx context.Context, channel, ref string, w io.Writer, max int64) error
+type FetchFunc func(ctx context.Context, channel, ref string, w io.Writer, limit int64) error
 
 // Limits are the store's bounds (R-FILE-2).
 type Limits struct {
@@ -186,7 +188,7 @@ func (s *Store) copyIn(ctx context.Context, f File, w io.Writer) error {
 	cw := &capWriter{w: w, left: s.lim.MaxSize}
 	err := s.fetch(ctx, f.Channel, f.ChannelRef, cw, s.lim.MaxSize)
 	switch {
-	case cw.over || errors.Is(err, ErrTooBig):
+	case cw.over || errors.Is(err, ErrTooBig) || errors.Is(err, transport.ErrFileTooBig):
 		return ErrTooBig
 	case err == nil:
 		return nil

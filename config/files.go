@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/igorrius/ganglion/files"
+	"github.com/igorrius/ganglion/transport/telegram"
 	"github.com/samber/do/v2"
 )
 
@@ -19,8 +20,21 @@ const filesTempPrefix = "ganglion-files-"
 // FileFetch provides the function that fetches a received file's bytes from
 // its channel (R-FILE-2). It selects the implementation.
 func FileFetch() do.Provider[files.FetchFunc] {
+	return choose[files.FetchFunc](telegramOn, fetchTelegram, fetchUnavailable)
+}
+
+// TelegramFileFetch is the fetch of a node with the Telegram transport: a
+// file Telegram sent is fetched through it; any other channel's is
+// unavailable.
+func TelegramFileFetch() do.Provider[files.FetchFunc] {
 	return func(i do.Injector) (files.FetchFunc, error) {
-		return do.InvokeNamed[files.FetchFunc](i, fetchUnavailable)
+		tr := do.MustInvoke[*telegram.Transport](i)
+		return func(ctx context.Context, channel, ref string, w io.Writer, limit int64) error {
+			if channel != telegram.Name {
+				return files.ErrUnavailable
+			}
+			return tr.FetchFile(ctx, ref, w, limit)
+		}, nil
 	}
 }
 
