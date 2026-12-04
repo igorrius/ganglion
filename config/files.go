@@ -1,0 +1,73 @@
+package config
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/igorrius/ganglion/files"
+	"github.com/igorrius/ganglion/transport/telegram"
+	"github.com/samber/do/v2"
+)
+
+// filesTempPrefix names the folder of a node that keeps nothing on disk; the
+// janitor sweeps it with the other temporary leftovers.
+const filesTempPrefix = "ganglion-files-"
+
+// FileFetch provides the function that fetches a received file's bytes from
+// its channel (R-FILE-2). It selects the implementation.
+func FileFetch() do.Provider[files.FetchFunc] {
+	return choose[files.FetchFunc](telegramOn, fetchTelegram, fetchUnavailable)
+}
+
+// TelegramFileFetch is the fetch of a node with the Telegram transport: a
+// file Telegram sent is fetched through it; any other channel's is
+// unavailable.
+func TelegramFileFetch() do.Provider[files.FetchFunc] {
+	return func(i do.Injector) (files.FetchFunc, error) {
+		tr := do.MustInvoke[*telegram.Transport](i)
+		return func(ctx context.Context, channel, ref string, w io.Writer, limit int64) error {
+			if channel != telegram.Name {
+				return files.ErrUnavailable
+			}
+			return tr.FetchFile(ctx, ref, w, limit)
+		}, nil
+	}
+}
+
+// NoFileFetch is the fetch of a node whose channels cannot give a file's
+// bytes: every file is unavailable.
+func NoFileFetch() do.Provider[files.FetchFunc] {
+	return func(do.Injector) (files.FetchFunc, error) {
+		return func(context.Context, string, string, io.Writer, int64) error { return files.ErrUnavailable }, nil
+	}
+}
+
+// filesDir is the folder of the received files' bytes: files/ beside the
+// database, as an absolute path. A node with no database file keeps them in a
+// temporary folder.
+func filesDir(b Bootstrap) (string, error) {
+	if b.DB == "" || b.DB == memoryDB {
+		return os.MkdirTemp("", filesTempPrefix)
+	}
+	return filepath.Abs(filepath.Join(filepath.Dir(b.DB), "files"))
+}
+
+// Files provides the store of received files over the database and its
+// folder, with the limits of the files: section.
+func Files() do.Provider[*files.Store] {
+	return func(i do.Injector) (*files.Store, error) {
+		b := do.MustInvoke[Bootstrap](i)
+		dir, err := filesDir(b)
+		if err != nil {
+			return nil, err
+		}
+		s := b.Settings.Files
+		lim := files.Limits{Keep: time.Duration(s.Keep), MaxSize: int64(s.MaxSize), MaxTotal: int64(s.MaxTotal)}
+		return files.New(do.MustInvoke[Startup](i), do.MustInvoke[Database](i).DB, dir, lim,
+			do.MustInvoke[files.FetchFunc](i), files.WithLog(do.MustInvoke[*slog.Logger](i)))
+	}
+}

@@ -208,9 +208,11 @@ type update struct {
 			FileName string `json:"file_name"`
 			MimeType string `json:"mime_type"`
 			FileSize int64  `json:"file_size"`
+			FileID   string `json:"file_id"`
 		}
 		Photo []struct {
-			FileSize int64 `json:"file_size"`
+			FileSize int64  `json:"file_size"`
+			FileID   string `json:"file_id"`
 		}
 	}
 	CallbackQuery *struct {
@@ -235,4 +237,29 @@ func confirmAll(t *testing.T, fake *telegramtest.Server) {
 	t.Helper()
 	u := pendingUpdates(t, fake)
 	postBot(t, fake, "getUpdates", map[string]any{"timeout": 0, "offset": u[len(u)-1].UpdateID + 1})
+}
+
+func TestSendFileRegistersItsBytes(t *testing.T) {
+	p, fake := newTestPeer(t)
+	for _, kind := range []string{"document", "photo"} {
+		if err := p.SendFile(context.Background(), File{Kind: kind, Name: "a", Size: 5}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ups := pendingUpdates(t, fake)
+	if len(ups) != 2 {
+		t.Fatalf("%d updates", len(ups))
+	}
+	ids := []string{ups[0].Message.Document.FileID, ups[1].Message.Photo[0].FileID}
+	if ids[0] == ids[1] {
+		t.Fatalf("both files have the id %q", ids[0])
+	}
+	for _, id := range ids {
+		var meta struct {
+			FilePath string `json:"file_path"`
+		}
+		if err := json.Unmarshal(postBot(t, fake, "getFile", map[string]any{"file_id": id}), &meta); err != nil || meta.FilePath == "" {
+			t.Fatalf("getFile %q = %+v, %v", id, meta, err)
+		}
+	}
 }

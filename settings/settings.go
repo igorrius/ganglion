@@ -52,6 +52,8 @@ type File struct {
 	Bus Bus `yaml:"bus"`
 	// Edge is the edge role's settings (R-EDGE-7).
 	Edge Edge `yaml:"edge"`
+	// Files is the store of the files people send to the agent (R-FILE-2).
+	Files Files `yaml:"files"`
 }
 
 // DefaultBackupAt is the time of day a backup runs when at is not set.
@@ -77,6 +79,27 @@ type Backup struct {
 	// At is the time of day, HH:MM in node.tz, the backup runs at.
 	At string `yaml:"at"`
 }
+
+// Files is the settings of the store of received files (R-FILE-2, ADR-0119).
+// The section is host-only: it is not on config.propose's allowlist.
+type Files struct {
+	// Keep is how long a file's bytes stay on the node; the row stays, and
+	// the file is fetched again when the agent opens it. off keeps them until
+	// files.max_total pushes them out.
+	Keep Duration `yaml:"keep"`
+	// MaxSize is the biggest file the node fetches.
+	MaxSize Size `yaml:"max_size"`
+	// MaxTotal is the most the bytes of all files take; past it the oldest go
+	// first.
+	MaxTotal Size `yaml:"max_total"`
+}
+
+// Defaults of the files section.
+const (
+	DefaultFilesKeep     = 7 * 24 * time.Hour
+	DefaultFilesMaxSize  = 20 << 20
+	DefaultFilesMaxTotal = 1 << 30
+)
 
 // Update is the settings of the node's own updates.
 type Update struct {
@@ -372,6 +395,7 @@ func Default() File {
 			Search:      Search{Mode: auto, BraveKey: "env:BRAVE_API_KEY"},
 		},
 		Update: Update{Check: true},
+		Files:  Files{Keep: Duration(DefaultFilesKeep), MaxSize: DefaultFilesMaxSize, MaxTotal: DefaultFilesMaxTotal},
 		Bus:    Bus{Server: string(bus.ModeEmbedded)},
 		Edge:   Edge{TelemetryEvery: Duration(DefaultTelemetryEvery)},
 		MCP:    MCP{Page: DefaultIntakePage},

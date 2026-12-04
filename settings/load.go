@@ -283,6 +283,17 @@ func (f File) check() error {
 			return pathError(c.path, c.reason)
 		}
 	}
+	if err := f.checkSections(); err != nil {
+		return err
+	}
+	if f.Models != nil {
+		return f.Models.check("models")
+	}
+	return nil
+}
+
+// checkSections checks the sections that have their own rules.
+func (f File) checkSections() error {
 	if err := checkGroups(f.Telegram.Groups); err != nil {
 		return err
 	}
@@ -300,14 +311,14 @@ func (f File) check() error {
 			return err
 		}
 	}
+	if err := f.Files.check(); err != nil {
+		return err
+	}
 	if err := f.Edge.check(); err != nil {
 		return err
 	}
 	if err := f.Bus.check(); err != nil {
 		return err
-	}
-	if f.Models != nil {
-		return f.Models.check("models")
 	}
 	return nil
 }
@@ -505,4 +516,16 @@ func notifyToReason(names []string, known map[string]bool) string {
 		seen[n] = true
 	}
 	return ""
+}
+
+// check refuses sizes that could fetch nothing, or a total that cannot hold
+// one file.
+func (f Files) check() error {
+	switch {
+	case f.MaxSize == 0:
+		return pathError("files.max_size", "must be more than 0")
+	case f.MaxTotal < f.MaxSize:
+		return pathError("files.max_total", "must be at least files.max_size")
+	}
+	return nil
 }

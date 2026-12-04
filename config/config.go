@@ -29,7 +29,7 @@ type ProcessStart time.Time
 // Core is the core role: storage, delivery, the turn loop and the agent.
 var Core = do.Package(
 	do.Lazy(Lock()), do.Lazy(DB()), do.Lazy(Bus()), do.Lazy(Queue()), do.Lazy(Access()), do.Lazy(Languages()), do.Lazy(Texts()), do.Lazy(Admins()), do.Lazy(GroupStore()), do.Lazy(NodeKey()), do.Lazy(Vault()), do.Lazy(GroupsFile()), do.Lazy(AccessGroups()), do.Lazy(GroupActions()), do.Lazy(GroupTopics()), do.Lazy(Destinations()), do.Lazy(Routing()), do.Lazy(Linking()),
-	do.Lazy(Turns()), do.Lazy(Archive()), do.Lazy(Sessions()), do.Lazy(Journal()), do.Lazy(Cells()), do.Lazy(Pending()), do.Lazy(Jobs()), do.Lazy(Scheduler()), do.Lazy(Scheduling()), do.Lazy(Convs()), do.Lazy(Guard()), do.Lazy(Workspace()), do.Lazy(FileHistory()), do.Lazy(Configuring()), do.Lazy(RestartNote()), do.Lazy(RestartBack()), do.Lazy(Memory()), do.Lazy(Remember()), do.Lazy(ReviewDue()), do.Lazy(ReviewTimer()), do.Lazy(ModuleTools()), do.Lazy(Modules()), do.Lazy(ModuleAdmin()), do.Lazy(ModuleHost()), do.Lazy(NoticeConsumer()), do.Lazy(MCPHTTP()), do.Lazy(MCPHub()), do.Lazy(MCPSignIns()), do.Lazy(MCPAdmin()), do.Lazy(EdgeNotice()), do.Lazy(EdgeJoin()), do.Lazy(EdgeAdmin()), do.Lazy(HTML2MD()), do.Lazy(Fetcher()), do.Lazy(Read()), do.Lazy(Diagnostics()), do.Lazy(Skills()), do.Lazy(Plans()), do.Lazy(Tools()), do.Lazy(Policy()), do.Lazy(Asker()), do.Lazy(IsAdmin()), do.Lazy(Providers()), do.Lazy(Router()), do.Lazy(Sandbox()), do.Lazy(Builder()), do.Lazy(Places()), do.Lazy(Janitor()), do.Lazy(Stats()), do.Lazy(BackgroundJobs()), do.Lazy(Builds()), do.Lazy(Runner()), do.Lazy(Switch()), do.Lazy(HostExec()), do.Lazy(BackupStatus()), do.Lazy(StatusSources()), do.Lazy(Agent()),
+	do.Lazy(Turns()), do.Lazy(Archive()), do.Lazy(Sessions()), do.Lazy(Journal()), do.Lazy(Cells()), do.Lazy(Pending()), do.Lazy(Jobs()), do.Lazy(Scheduler()), do.Lazy(Scheduling()), do.Lazy(Convs()), do.Lazy(Guard()), do.Lazy(Workspace()), do.Lazy(FileHistory()), do.Lazy(Configuring()), do.Lazy(RestartNote()), do.Lazy(RestartBack()), do.Lazy(Memory()), do.Lazy(Remember()), do.Lazy(ReviewDue()), do.Lazy(ReviewTimer()), do.Lazy(ModuleTools()), do.Lazy(Modules()), do.Lazy(ModuleAdmin()), do.Lazy(ModuleHost()), do.Lazy(NoticeConsumer()), do.Lazy(MCPHTTP()), do.Lazy(MCPHub()), do.Lazy(MCPSignIns()), do.Lazy(MCPAdmin()), do.Lazy(EdgeNotice()), do.Lazy(EdgeJoin()), do.Lazy(EdgeAdmin()), do.Lazy(HTML2MD()), do.Lazy(Fetcher()), do.Lazy(Read()), do.Lazy(Diagnostics()), do.Lazy(Skills()), do.Lazy(Plans()), do.Lazy(Tools()), do.Lazy(Policy()), do.Lazy(Asker()), do.Lazy(IsAdmin()), do.Lazy(Providers()), do.Lazy(Router()), do.Lazy(Sandbox()), do.Lazy(Builder()), do.Lazy(Files()), do.Lazy(Places()), do.Lazy(Janitor()), do.Lazy(Stats()), do.Lazy(BackgroundJobs()), do.Lazy(Builds()), do.Lazy(Runner()), do.Lazy(Switch()), do.Lazy(HostExec()), do.Lazy(BackupStatus()), do.Lazy(StatusSources()), do.Lazy(Agent()),
 	do.Lazy(Translator()), do.Lazy(Telegram()), do.Lazy(TelegramHealth()), do.Lazy(WebhookRecord()), do.Lazy(IntakePage()), do.Lazy(Intake()), do.Lazy(SecretAsker()), do.Lazy(PublicListener()), do.Lazy(Reactor()), do.Lazy(Sender()), do.Lazy(Loop()), do.Lazy(ReleaseStore()), do.Lazy(CoreComponents()), do.Lazy(EdgeCollector()),
 	// Extension points: the interface, then each implementation under its name.
 	do.Lazy(Handler()), do.LazyNamed(handlerAgent, AgentHandler()), do.EagerNamed(handlerEcho, core.Handler(core.EchoHandler)),
@@ -48,6 +48,7 @@ var Core = do.Package(
 	do.Lazy(UpdateCheckComponents()), do.LazyNamed(updateCheck, UpdateCheck()), do.EagerNamed(updateCheckNone, UpdateChecks(nil)),
 	do.Lazy(BackupComponents()), do.LazyNamed(backupDaily, BackupDaily()), do.EagerNamed(backupNone, Backups(nil)),
 	do.Lazy(Updater()), do.LazyNamed(updaterReleases, UpdaterReleases()), do.EagerNamed(updaterNone, agent.Updater(agent.NoUpdater{})),
+	do.Lazy(FileFetch()), do.LazyNamed(fetchUnavailable, NoFileFetch()), do.LazyNamed(fetchTelegram, TelegramFileFetch()),
 	// The search backends; Read picks one, or none.
 	do.LazyNamed(searchBrave, BraveSearch()), do.LazyNamed(searchDuckDuckGo, DuckDuckGoSearch()),
 )
@@ -91,41 +92,43 @@ func Run(ctx context.Context, roles []node.Role, b Bootstrap, logger *slog.Logge
 // Names of the implementations of the extension points. do names are
 // shared by all types, so each one is unique.
 const (
-	handlerAgent       = "handler.agent"       // the model-driven agent
-	handlerEcho        = "handler.echo"        // the M2 echo bot
-	giveUpAgent        = "giveup.agent"        // an apology and an admin alert
-	giveUpNone         = "giveup.none"         // give up silently
-	turnHookTyping     = "turnhook.typing"     // "typing…" in Telegram
-	turnHookNone       = "turnhook.none"       // nothing around a turn
-	statusTelegram     = "status.telegram"     // Telegram's reactions show the stages
-	statusNone         = "status.none"         // nothing shows them
-	reactionsTelegram  = "reactions.telegram"  // the Reactor runs
-	reactionsNone      = "reactions.none"      // nothing to run
-	transportsTelegram = "transports.telegram" // Telegram
-	transportsNone     = "transports.none"     // no transport
-	housekeepingAgent  = "housekeeping.agent"  // prune the tool-call journal, expire confirmations
-	housekeepingNone   = "housekeeping.none"   // nothing to clean up
-	searchBrave        = "search.brave"        // the Brave Search API, with BRAVE_API_KEY
-	searchDuckDuckGo   = "search.duckduckgo"   // DuckDuckGo's HTML results, no key
-	schedulersAgent    = "schedulers.agent"    // the agent's reminders and tasks
-	schedulersNone     = "schedulers.none"     // nothing runs on a schedule
-	inboundTelegram    = "inbound.telegram"    // Telegram polling
-	inboundWebhook     = "inbound.webhook"     // Telegram's webhook on the public listener
-	inboundNone        = "inbound.none"        // nothing brings messages in
-	listenersHTTP      = "listeners.http"      // the public listener
-	listenersNone      = "listeners.none"      // no public entry
-	commandsAgent      = "commands.agent"      // the agent's command table as command hints
-	commandsNone       = "commands.none"       // no command hints
-	watchTelegram      = "watch.telegram"      // Telegram's polling in /status
-	watchNone          = "watch.none"          // no transport in /status
-	updateWatch        = "update.watch"        // confirm a new version, tell the admins
-	updateNone         = "update.none"         // a node that never updated
-	updateCheck        = "update.check"        // the daily check for a newer release
-	updateCheckNone    = "update.check.none"   // update.check is off, or the node keeps nothing on disk
-	backupDaily        = "backup.daily"        // the daily backup to the bucket
-	backupNone         = "backup.none"         // no backup section, or a node that keeps nothing on disk
-	updaterReleases    = "updater.releases"    // /update over GitHub's releases
-	updaterNone        = "updater.none"        // a node with no releases folder
+	handlerAgent       = "handler.agent"        // the model-driven agent
+	handlerEcho        = "handler.echo"         // the M2 echo bot
+	giveUpAgent        = "giveup.agent"         // an apology and an admin alert
+	giveUpNone         = "giveup.none"          // give up silently
+	turnHookTyping     = "turnhook.typing"      // "typing…" in Telegram
+	turnHookNone       = "turnhook.none"        // nothing around a turn
+	statusTelegram     = "status.telegram"      // Telegram's reactions show the stages
+	statusNone         = "status.none"          // nothing shows them
+	reactionsTelegram  = "reactions.telegram"   // the Reactor runs
+	reactionsNone      = "reactions.none"       // nothing to run
+	transportsTelegram = "transports.telegram"  // Telegram
+	transportsNone     = "transports.none"      // no transport
+	housekeepingAgent  = "housekeeping.agent"   // prune the tool-call journal, expire confirmations
+	housekeepingNone   = "housekeeping.none"    // nothing to clean up
+	searchBrave        = "search.brave"         // the Brave Search API, with BRAVE_API_KEY
+	searchDuckDuckGo   = "search.duckduckgo"    // DuckDuckGo's HTML results, no key
+	schedulersAgent    = "schedulers.agent"     // the agent's reminders and tasks
+	schedulersNone     = "schedulers.none"      // nothing runs on a schedule
+	inboundTelegram    = "inbound.telegram"     // Telegram polling
+	inboundWebhook     = "inbound.webhook"      // Telegram's webhook on the public listener
+	inboundNone        = "inbound.none"         // nothing brings messages in
+	listenersHTTP      = "listeners.http"       // the public listener
+	listenersNone      = "listeners.none"       // no public entry
+	commandsAgent      = "commands.agent"       // the agent's command table as command hints
+	commandsNone       = "commands.none"        // no command hints
+	watchTelegram      = "watch.telegram"       // Telegram's polling in /status
+	watchNone          = "watch.none"           // no transport in /status
+	updateWatch        = "update.watch"         // confirm a new version, tell the admins
+	updateNone         = "update.none"          // a node that never updated
+	updateCheck        = "update.check"         // the daily check for a newer release
+	updateCheckNone    = "update.check.none"    // update.check is off, or the node keeps nothing on disk
+	backupDaily        = "backup.daily"         // the daily backup to the bucket
+	backupNone         = "backup.none"          // no backup section, or a node that keeps nothing on disk
+	updaterReleases    = "updater.releases"     // /update over GitHub's releases
+	updaterNone        = "updater.none"         // a node with no releases folder
+	fetchUnavailable   = "files.fetch.none"     // no channel gives a received file's bytes
+	fetchTelegram      = "files.fetch.telegram" // Telegram gives the files it sent
 )
 
 // agentOn reports whether the settings turn the agent on: the file has a

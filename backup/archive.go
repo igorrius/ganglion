@@ -199,6 +199,9 @@ func collect(src Sources, m *Manifest) ([]entry, error) {
 	} else if ok {
 		entries = append(entries, e)
 	}
+	// The folder of received files (files/ beside the database) is not here
+	// on purpose: it is a cache of what the channel holds (R-FILE-2). Its
+	// rows are in the database copy.
 	for _, r := range []struct{ name, disk, skipTop string }{
 		{workspaceName, src.Workspace, ""},
 		{modulesName, src.Modules, templatesName},

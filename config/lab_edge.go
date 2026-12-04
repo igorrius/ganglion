@@ -68,7 +68,10 @@ func NewLabEdge(ctx context.Context, o LabEdgeOptions, logger *slog.Logger) (*La
 	var file settings.File
 	file.Edge = settings.Edge{Name: o.Name, URL: o.URL, Credentials: creds, TelemetryEvery: settings.Duration(labEdgeTelemetry)}
 	b := Bootstrap{DB: filepath.Join(o.Dir, "node.db"), Admin: o.Admin, Secrets: o.Secrets, MasterKey: filepath.Join(o.Dir, vault.KeyFile),
-		ModulesDir: filepath.Join(o.Dir, "modules"), MetricsAddr: "off", Settings: file, EdgeRole: true, ServesPages: true}
+		ModulesDir: filepath.Join(o.Dir, "modules"), MetricsAddr: "off", Settings: file, EdgeRole: true, ServesPages: true,
+		// The scheduler reads module jobs in the node's zone; a Bootstrap made in
+		// code has none, and a due job would panic in time.Time.In.
+		Agent: AgentSettings{TZ: time.UTC}}
 	i := New(ctx, b, logger)
 	applyEdge(i)
 	components, err := do.Invoke[[]node.Component](i)

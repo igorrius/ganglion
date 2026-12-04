@@ -73,7 +73,7 @@ type message struct {
 	// title (R-CFG-12).
 	ForumTopicEdited json.RawMessage `json:"forum_topic_edited,omitempty"`
 	// Files that came with the message (R-DLV-10); only what describes
-	// them is read, never the file id.
+	// them is read, and the file id only as the reference a fetch needs.
 	Photo     []fileInfo `json:"photo,omitempty"`
 	Document  *fileInfo  `json:"document,omitempty"`
 	Audio     *fileInfo  `json:"audio,omitempty"`
@@ -87,6 +87,7 @@ type message struct {
 // fileInfo is what a Bot API PhotoSize, Document, Audio, Voice, Video,
 // VideoNote, Animation or Sticker says about its file.
 type fileInfo struct {
+	FileID   string `json:"file_id,omitempty"`
 	FileName string `json:"file_name,omitempty"`
 	MimeType string `json:"mime_type,omitempty"`
 	FileSize int64  `json:"file_size,omitempty"`

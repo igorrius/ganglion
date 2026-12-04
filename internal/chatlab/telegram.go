@@ -14,8 +14,13 @@ import (
 	"github.com/igorrius/ganglion/transport/telegram/telegramtest"
 )
 
-// labFile is the Bot API id of every file a lab peer sends.
+// labFile is the start of the Bot API id of every file a lab peer sends;
+// a number follows, so each file has its own bytes.
 const labFile = "lab-file"
+
+// labFileText is what a file a lab peer sends holds: the scenario gives no
+// content.
+const labFileText = "Lab file: no content was given.\n"
 
 // The other listed person of a scenario's Writing.
 const (
@@ -30,6 +35,7 @@ type Telegram struct {
 	chat int64
 	name string
 	last atomic.Int64 // the newest update this peer added
+	file atomic.Int64 // how many files this peer sent
 }
 
 // NewTelegram returns the person named name in chat, on fake.
@@ -57,17 +63,19 @@ func (p *Telegram) Write(w Writing) {
 
 // SendFile implements Peer.
 func (p *Telegram) SendFile(_ context.Context, f File) error {
+	id := fmt.Sprintf("%s-%d", labFile, p.file.Add(1))
 	var extra map[string]any
 	switch f.Kind {
 	case KindDocument:
-		extra = map[string]any{KindDocument: map[string]any{"file_id": labFile, "file_unique_id": labFile,
+		extra = map[string]any{KindDocument: map[string]any{"file_id": id, "file_unique_id": id,
 			"file_name": f.Name, "mime_type": f.Type, "file_size": f.Size}}
 	case KindPhoto:
-		extra = map[string]any{KindPhoto: []map[string]any{{"file_id": labFile, "file_unique_id": labFile,
+		extra = map[string]any{KindPhoto: []map[string]any{{"file_id": id, "file_unique_id": id,
 			"width": 800, "height": 600, "file_size": f.Size}}}
 	default:
 		return fmt.Errorf("chatlab: file kind %q", f.Kind)
 	}
+	p.fake.AddFile(id, []byte(labFileText))
 	p.last.Store(p.fake.AddMessage(telegramtest.Incoming{ChatID: p.chat, UserID: p.chat, Name: p.name, Caption: f.Caption, Extra: extra}))
 	return nil
 }

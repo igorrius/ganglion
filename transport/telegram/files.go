@@ -18,7 +18,7 @@ func files(m *message) []event.File {
 	var out []event.File
 	if n := len(m.Photo); n > 0 {
 		p := m.Photo[n-1] // sizes come smallest first
-		out = append(out, event.File{Kind: event.FilePhoto, Type: photoType, Size: p.FileSize})
+		out = append(out, event.File{Kind: event.FilePhoto, Type: photoType, Size: p.FileSize, Ref: p.FileID})
 	}
 	for _, f := range []struct {
 		kind event.FileKind
@@ -31,7 +31,7 @@ func files(m *message) []event.File {
 		if f.info == nil || (f.kind == event.FileDocument && m.Animation != nil) {
 			continue
 		}
-		out = append(out, event.File{Kind: f.kind, Name: f.info.FileName, Type: f.info.MimeType, Size: f.info.FileSize})
+		out = append(out, event.File{Kind: f.kind, Name: f.info.FileName, Type: f.info.MimeType, Size: f.info.FileSize, Ref: f.info.FileID})
 	}
 	return out
 }

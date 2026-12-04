@@ -156,6 +156,7 @@ type Server struct {
 	held       map[string]chan struct{} // methods whose calls wait until released
 	methods    []string                 // every call with the right token, in order
 	nextQuery  int64
+	files      map[string]storedFile // file_id → what getFile and the file route serve
 }
 
 // T is what the fake needs from its owner: a test, or chatlab's program,
@@ -186,6 +187,7 @@ func NewServer(t T, token string) *Server {
 		calls:      map[string]int{},
 		messages:   map[int64]map[int64]shown{},
 		held:       map[string]chan struct{}{},
+		files:      map[string]storedFile{},
 		hookRetry:  20 * time.Millisecond,
 	}
 	s.ts = httptest.NewServer(http.HandlerFunc(s.serve))
@@ -560,6 +562,10 @@ func (s *Server) SetWebhook(on bool) {
 }
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
+	if rest, ok := strings.CutPrefix(r.URL.Path, "/file/bot"); ok {
+		s.serveFile(w, rest)
+		return
+	}
 	rest, ok := strings.CutPrefix(r.URL.Path, "/bot")
 	i := strings.LastIndex(rest, "/")
 	if !ok || i < 0 {
@@ -688,6 +694,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		s.deleted = append(s.deleted, Deleted{ChatID: p.ChatID, MessageID: p.MessageID})
 		s.mu.Unlock()
 		writeOK(w, true)
+	case "getFile":
+		s.getFile(w, params)
 	case "sendChatAction":
 		var p struct {
 			ChatID          int64  `json:"chat_id"`

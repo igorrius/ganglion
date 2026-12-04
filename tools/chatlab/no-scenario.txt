@@ -131,6 +131,7 @@ transport/telegram/hookrecord/**
 transport/telegram/webhook.go
 transport/telegram/commands.go
 transport/telegram/conv.go
+transport/telegram/fetch.go
 transport/telegram/files.go
 transport/telegram/groupcount.go
 transport/telegram/joined.go
@@ -175,3 +176,5 @@ edgeadmin/**
 edgejoin/**
 agent/edges_cmd.go
 edge/**
+files/**
+config/files.go

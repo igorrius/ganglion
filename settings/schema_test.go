@@ -45,6 +45,7 @@ func TestSchemaMatchesTheLoader(t *testing.T) {
 		"/$defs/memory":      settings.Memory{},
 		"/$defs/review":      settings.Review{},
 		"/$defs/update":      settings.Update{},
+		"/$defs/files":       settings.Files{},
 		"/$defs/backup":      settings.Backup{},
 		"/$defs/bus":         settings.Bus{},
 		"/$defs/edge":        settings.Edge{},
