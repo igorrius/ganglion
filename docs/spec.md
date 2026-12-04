@@ -312,9 +312,10 @@ Guarantee: **at-least-once + idempotency.**
   as its own parts. Bytes are kept in the outbox row
   ([ADR-0045](adr/0045-metrics-in-the-chat-and-attachments-in-the-outbox.md)).
 - **R-DLV-10.** A file or a picture sent to the agent is never dropped
-  silently. Until the agent can read them, the transport tells it that a
-  file came (name, type, size) beside the caption, and the agent says it
-  cannot open it yet (M3c; reading files is in "Not now").
+  silently. The transport tells it that a file came (name, type, size)
+  beside the caption. A text file the agent reads with `file.read` (7.18);
+  for a kind it cannot read yet, it says so (M3c; pictures and PDFs are in
+  "Not now").
 - **R-DLV-11.** A message with a table or at least two headings goes out as a Telegram rich message
   when `telegram.rich` is on, the default. One with buttons, an edit, an attachment, a fold
   or a superseded answer does not. The transport builds the message's blocks from an allowlist and never
@@ -1968,6 +1969,41 @@ with no shell, no public address, and no value in clear in the chat
 - **R-INT-8.** `ganglion secret set` on the host stays (R-CFG-9) and is the
   way for a value over 2 KB.
 
+### 7.18. Files sent to the agent
+
+The agent reads a text file someone sends it, such as a log, a CSV or a
+Markdown file (owner, 2026-12-04,
+[ADR-0119](adr/0119-fetch-a-sent-file-when-the-agent-opens-it-and-keep-it-in-a-store-with-a-ttl.md),
+[design note](design/files-sent-to-the-agent-design.md)). Pictures, PDFs
+and files handed to host commands are later slices on the same store.
+
+- **R-FILE-1.** A sent file is recorded with its message: the
+  conversation, the sender, the channel's own reference and the
+  description of R-DLV-10, in a table of the node's database. Its bytes
+  are fetched when the agent opens it, never before the inbox confirms the
+  update (R-DLV-1).
+- **R-FILE-2.** Fetched bytes are kept under their SHA-256 in a place of
+  their own in the data directory, accounted for and cleaned (R-CMD-8):
+  by age after `files.keep` (7 days), and by total size past
+  `files.max_total` (1 GB, the oldest first). A file over
+  `files.max_size` (20 MB, the Bot API's download limit) is not fetched;
+  the download is cut at that size whatever the channel claims. The row
+  outlives the bytes, and a later read fetches again. The bytes are not in
+  the backup (R-BAK-1).
+- **R-FILE-3.** `file.read` returns a text file's content for a file of
+  the turn's conversation only, paged by a start and a length, at most
+  32,000 runes a call, with the total length. It is an admin tool, as
+  every tool is today (7.8).
+- **R-FILE-4.** What is text is decided from the bytes, not the sender's
+  type: UTF-8 (a BOM dropped) with no NUL, else Windows-1251. A file that
+  is not text, is over the size limit, or cannot be fetched gets a fixed
+  answer, and the agent passes it on. A fetch error never shows the
+  channel's URL.
+- **R-FILE-5.** A file's content is outside content: wrapped as data, and
+  it taints the session whoever sent it (R-POL-6).
+- **R-FILE-6.** The note of R-DLV-10 names the file's id, which
+  `file.read` takes; for a kind the agent cannot read it keeps saying so.
+
 <a id="8-first-reflex-deye-p1"></a>
 
 ## 8. First reflex: a reader (P1)
@@ -2568,7 +2604,7 @@ on or after 2026-11-27 ([ADR-0105](adr/0105-start-p2-with-the-bus-ports-edges-an
 |---|---|---|
 | **P0 · Recon** | Repository skeleton; Deye monitor hand-written in WASM with `http.fetch`; evaluate Extism, MCP transports and A2A; compare module languages (TinyGo, Go, Rust); measure runner RAM | The module runs in wazero; resources measured; ABI decided (done: own ABI, ADR-0011) |
 | **P1 · All-in-one** | Core + runner in one process: state cells, inbox/outbox and Telegram, then the agent (history, rule-based router, one API provider, memory, skills, policies); the Deye module as its first reflex, built and installed by the agent; one config file; the agent changes the system's configuration with the owner's approval; migrate the family bot ([milestones](https://github.com/igorrius/ganglion/milestones)) | Deye runs on cron without the model, its versions journaled; the bot replaces the current one and costs less |
-| **P2 · Network** | Starts with M8–M11 (owner, 2026-11-21, [ADR-0105](adr/0105-start-p2-with-the-bus-ports-edges-and-http-modules.md), 9.9): the bus on NATS in the core, cells in KV, ports and links, security and edges, HTTP modules on an edge's loopback. Then: claude CLI worker; watchdog; MQTT devices; policies on the runner; embedding memory; router classifier | Link loss without data loss; module update on an edge and rollback with one command |
+| **P2 · Network** | Starts with M8–M11 (owner, 2026-11-21, [ADR-0105](adr/0105-start-p2-with-the-bus-ports-edges-and-http-modules.md), 9.9); reading files sent to the agent (7.18) is a milestone of its own beside them (owner, 2026-12-04, [ADR-0119](adr/0119-fetch-a-sent-file-when-the-agent-opens-it-and-keep-it-in-a-store-with-a-ttl.md)): the bus on NATS in the core, cells in KV, ports and links, security and edges, HTTP modules on an edge's loopback. Then: claude CLI worker; watchdog; MQTT devices; policies on the runner; embedding memory; router classifier | Link loss without data loss; module update on an edge and rollback with one command |
 | **P3 · Skill compilation** | The model writes contract, code and tests; build on a worker; signed one-click install; repair on `module.crashloop`; agent-written MCP modules; Home Assistant | The model compiled and updated a module on its own; public release 0.1, with an announcement (the repository itself is open since P1, [ADR-0082](adr/0082-open-the-repository-now-and-keep-the-announced-release-in-p3.md)) |
 
 ### 10.1. P0 · Recon — tasks and acceptance
@@ -2983,11 +3019,11 @@ Reviewed at each gate.
     open), the Decision 3.0 family, Liquid AI's d1.
 
   Noted 2026-11-02.
-- Reading files and pictures sent to the agent: storage with accounting
-  and a TTL (R-CMD-8), models that read pictures and PDFs, files as
-  external data (a planted PDF is a classic injection path), and checks
-  with M3d's commands (`file`, an antivirus). Its own brainstorm after
-  M3d; until then R-DLV-10 (owner, 2026-11-03).
+- Reading pictures and PDFs sent to the agent, and handing a received
+  file to a host command (`file`, an antivirus, unpacking): later slices
+  on the store of 7.18 (owner, 2026-11-03 and 2026-12-04,
+  [design note](design/files-sent-to-the-agent-design.md)). A planted PDF
+  is a classic injection path.
 - Plans that approve other tools' calls, not only host commands
   (R-CMD-7) (2026-11-03).
 - The agent creates and manages skills itself: it drafts one from real work,
