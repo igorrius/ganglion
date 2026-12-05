@@ -215,6 +215,7 @@ type Facts struct {
 	Replies         *int          `yaml:"replies"`          // the model's messages since the last action
 	Jobs            *JobFact      `yaml:"jobs"`
 	Tainted         *bool         `yaml:"tainted"`     // the chat's session holds outside content
+	Downloads       *int          `yaml:"downloads"`   // files the node fetched from the Bot API so far
 	ModelCalls      *int          `yaml:"model_calls"` // calls the node made to a model since it started
 	Absent          []string      `yaml:"absent"`      // paths under the node's folder (workspace/…) that must not exist
 	Deleted         *int          `yaml:"deleted"`     // the person's messages the bot deleted so far
@@ -274,7 +275,30 @@ func LoadScenario(path string) (Scenario, error) {
 	if err := s.check(base); err != nil {
 		return Scenario{}, fmt.Errorf("chatlab: %s: %w", path, err)
 	}
+	if err := s.loadFiles(); err != nil {
+		return Scenario{}, fmt.Errorf("chatlab: %s: %w", path, err)
+	}
 	return s, nil
+}
+
+// loadFiles reads the content of the files the steps send: Text, or the file
+// Path names.
+func (s *Scenario) loadFiles() error {
+	for i, st := range s.Steps {
+		f := st.Send
+		switch {
+		case f == nil:
+		case f.Path != "":
+			b, err := os.ReadFile(filepath.Join(s.Dir, f.Path))
+			if err != nil {
+				return fmt.Errorf("step %d: %w", i+1, err)
+			}
+			f.Data = b
+		case f.Text != "":
+			f.Data = []byte(f.Text)
+		}
+	}
+	return nil
 }
 
 // LoadScenarios reads the scenarios of dir: those named, in that order, or
@@ -508,8 +532,22 @@ func (st Step) check() error {
 		return errors.New("edge_emit counts events")
 	case st.InstallModule != nil && (!nameRE.MatchString(st.InstallModule.Name) || st.InstallModule.Manifest == ""):
 		return errors.New("install_module needs a name and a manifest")
-	case st.Send != nil && st.Send.Kind != KindDocument && st.Send.Kind != KindPhoto:
-		return fmt.Errorf("file kind %q", st.Send.Kind)
+	case st.Send != nil:
+		return st.Send.check()
+	}
+	return nil
+}
+
+// check refuses a kind the peer cannot send, a content given twice, and a
+// content file outside the scenario's directory.
+func (f File) check() error {
+	switch {
+	case f.Kind != KindDocument && f.Kind != KindPhoto:
+		return fmt.Errorf("file kind %q", f.Kind)
+	case f.Text != "" && f.Path != "":
+		return errors.New("a file has text or file, not both")
+	case f.Path != "":
+		return inside(f.Path)
 	}
 	return nil
 }
@@ -517,5 +555,5 @@ func (st Step) check() error {
 func (f *Facts) empty() bool {
 	return len(f.Journal) == 0 && len(f.NoJournal) == 0 && f.Questions == nil && f.MessageReplaced == "" && f.Question == nil &&
 		f.Reply == nil && f.History == nil && f.Memory == nil && f.Files == nil && f.Jobs == nil && f.Taken == nil && f.Replies == nil &&
-		f.Tainted == nil && f.ModelCalls == nil && len(f.Absent) == 0 && f.Deleted == nil && f.ModelSaw == nil && f.Card == nil && f.Edge == nil
+		f.Tainted == nil && f.Downloads == nil && f.ModelCalls == nil && len(f.Absent) == 0 && f.Deleted == nil && f.ModelSaw == nil && f.Card == nil && f.Edge == nil
 }

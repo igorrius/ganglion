@@ -21,12 +21,13 @@ func TestCheck(t *testing.T) {
 			{Text: "the picture", Files: []Attachment{{Kind: KindPhoto}}},
 			{Text: "Details", Buttons: []string{"Delete"}, Replaced: true},
 		},
-		Last:     []Message{{Text: "It waits for your answer."}, {Text: "Second line."}},
-		History:  "user: hi\ntool: [reminder] sent",
-		Memory:   map[string]string{"memory/boiler.md": "The boiler holds 80 litres."},
-		Jobs:     map[string]int{"reminder": 1},
-		Deleted:  1,
-		ModelSaw: "[{Messages:[user: connect]}]",
+		Last:      []Message{{Text: "It waits for your answer."}, {Text: "Second line."}},
+		History:   "user: hi\ntool: [reminder] sent",
+		Memory:    map[string]string{"memory/boiler.md": "The boiler holds 80 litres."},
+		Jobs:      map[string]int{"reminder": 1},
+		Deleted:   1,
+		Downloads: 1,
+		ModelSaw:  "[{Messages:[user: connect]}]",
 	}
 	for _, tc := range []struct {
 		name string
@@ -65,6 +66,8 @@ func TestCheck(t *testing.T) {
 		{"wrong jobs", Facts{Jobs: &JobFact{Kind: "reminder", Count: 0}}, "reminder"},
 		{"deleted", Facts{Deleted: new(1)}, ""},
 		{"wrong deleted", Facts{Deleted: new(0)}, "deleted"},
+		{"downloads", Facts{Downloads: new(1)}, ""},
+		{"wrong downloads", Facts{Downloads: new(0)}, "downloads"},
 		{"what the model saw", Facts{ModelSaw: &Text{NotContains: "gauth1"}}, ""},
 		{"the model saw it", Facts{ModelSaw: &Text{NotContains: "connect"}}, "model_saw"},
 		{"a card", Facts{Card: &Text{Contains: "Details"}}, ""},

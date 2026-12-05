@@ -156,6 +156,8 @@ func (n *Node) run(ctx context.Context, o NodeOptions, models settings.Models, k
 	}
 	b := config.Bootstrap{DB: filepath.Join(n.dir, "node.db"), BotToken: labToken, BotAPIURL: fake.URL(),
 		Admin: fmt.Sprintf("telegram:user:%d", labChat), Build: rustenv.LocalFromEnv(os.Getenv), Secrets: labSecrets(), MasterKey: filepath.Join(n.dir, vault.KeyFile), MetricsAddr: "off", LogDir: n.logs, ModulesDir: filepath.Join(n.dir, "modules"),
+		// The files: section at its defaults, as a node with no settings file has it.
+		Settings: settings.File{Files: settings.Files{Keep: settings.Duration(settings.DefaultFilesKeep), MaxSize: settings.DefaultFilesMaxSize, MaxTotal: settings.DefaultFilesMaxTotal}},
 		Agent: config.AgentSettings{Models: &models, Keys: keys, Workspace: n.ws, DailyBudgetUSD: 1, DailyTurns: 300,
 			DailyTokens: 1_000_000, SessionIdle: 6 * time.Hour, TZ: loc, Memory: config.DefaultMemory()}, Timeouts: labTimeouts()}
 	rot, err := logfile.Open(logfile.DefaultConfig(n.logs), time.Now)
@@ -375,7 +377,7 @@ func scriptedModel(owner *program, script []ScriptStep, review []string, write f
 		if st.Hold > 0 {
 			time.Sleep(st.Hold) // a model that takes its time, as a real one does
 		}
-		return providertest.Answer{Text: st.Say, Tool: st.Tool, Args: withJob(withBuild(withBuildOf(st.Args, r), r), r)}
+		return providertest.Answer{Text: st.Say, Tool: st.Tool, Args: withFile(withJob(withBuild(withBuildOf(st.Args, r), r), r), r)}
 	})
 	models := settings.Models{
 		Providers: []settings.Provider{{Name: provider, Type: settings.TypeOpenAI, BaseURL: fake.URL()}},
@@ -594,7 +596,7 @@ func ReadView(ctx context.Context, n *Node, last []Message) (View, error) {
 		Exists: func(rel string) bool {
 			_, err := os.Lstat(filepath.Join(n.dir, rel))
 			return err == nil
-		}, Deleted: n.deleted(), ModelSaw: n.modelSaw()}
+		}, Deleted: n.deleted(), ModelSaw: n.modelSaw(), Downloads: n.peer.Downloads()}
 	if err := n.db.QueryRowContext(ctx, `SELECT count(*) FROM inbox WHERE taken_by IS NOT NULL`).Scan(&v.Taken); err != nil {
 		return View{}, fmt.Errorf("chatlab: inbox: %w", err)
 	}

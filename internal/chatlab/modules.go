@@ -74,6 +74,20 @@ func withJob(args string, r providertest.Request) string {
 	return fill(args, JobToken, jobRE, r)
 }
 
+// FileToken stands in a scripted tool call's arguments for the id of the
+// newest file the node announced in a message of the model's request, which no
+// script can know: the id is random. A request with no such note leaves it in
+// place, so the call fails and so does the scenario.
+const FileToken = "$FILE"
+
+var fileRE = regexp.MustCompile(`\[file came: document, [^;\]]*?, id (f[0-9a-z]{7})\b`)
+
+// withFile is args with FileToken replaced by the id of the newest document
+// note of r; args is returned as it is when there is none.
+func withFile(args string, r providertest.Request) string {
+	return fill(args, FileToken, fileRE, r)
+}
+
 // fill is args with token replaced by the first group of re in the newest
 // message of r that matches; args as it is when none does.
 func fill(args, token string, re *regexp.Regexp, r providertest.Request) string {

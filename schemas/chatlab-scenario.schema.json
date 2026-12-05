@@ -30,7 +30,7 @@
       "properties": {
         "say": { "type": "string" },
         "tool": { "type": "string" },
-        "args": { "description": "The tool's arguments, as JSON text. $BUILD stands for the digest the last module.build answered.", "type": "string" },
+        "args": { "description": "The tool's arguments, as JSON text. $BUILD stands for the digest the last module.build answered; $FILE for the id of the newest document the node announced with \"[file came: …, id …]\".", "type": "string" },
         "writes": { "description": "A message that reaches the inbox before this answer returns, so that it is overtaken.", "$ref": "#/$defs/writing" },
         "hold": { "description": "How long the model works on this answer before it returns, a Go duration such as 1s: an adds step's second message then arrives during the turn.", "type": "string" }
       }
@@ -131,8 +131,10 @@
         "kind": { "enum": ["document", "photo"] },
         "name": { "type": "string" },
         "type": { "description": "MIME type.", "type": "string" },
-        "size": { "type": "integer", "minimum": 0 },
-        "caption": { "type": "string" }
+        "size": { "description": "The size the channel reports; the content's length when left out and the file has content.", "type": "integer", "minimum": 0 },
+        "caption": { "type": "string" },
+        "text": { "description": "The file's content, inline. Not with file. With neither, the file holds one fixed line.", "type": "string" },
+        "file": { "description": "The file's content, from a file under the scenario's directory. Not with text.", "type": "string" }
       }
     },
     "reply": {
@@ -214,6 +216,7 @@
         "replies": { "description": "The model's messages since the last action.", "type": "integer", "minimum": 0 },
         "jobs": { "$ref": "#/$defs/jobFact" },
         "tainted": { "description": "The chat's session holds outside content.", "type": "boolean" },
+        "downloads": { "description": "Files the node fetched from the Bot API so far (getFile calls not counted).", "type": "integer", "minimum": 0 },
         "model_calls": { "description": "Calls the node has made to a model since it started.", "type": "integer", "minimum": 0 },
         "absent": { "description": "Paths under the node's folder (workspace/modules/x/target) that must not exist.", "type": "array", "items": { "type": "string" } },
         "card": { "description": "The messages showing buttons now: their text.", "$ref": "#/$defs/text" },

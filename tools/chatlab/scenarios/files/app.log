@@ -1,0 +1,47 @@
+2026-03-14T09:00:03Z [32mINFO[0m  cache: cache hit ratio 86 percent
+2026-03-14T09:00:04Z [32mINFO[0m  scheduler: heartbeat ok, queue depth 15
+2026-03-14T09:00:07Z [32mINFO[0m  worker: request served in 67 ms
+2026-03-14T09:00:09Z [32mINFO[0m  scheduler: request served in 58 ms
+2026-03-14T09:00:13Z [32mINFO[0m  scheduler: connection pool at 14 of 32
+2026-03-14T09:00:17Z [32mINFO[0m  scheduler: heartbeat ok, queue depth 18
+2026-03-14T09:00:19Z [32mINFO[0m  worker: request served in 76 ms
+2026-03-14T09:00:23Z [32mINFO[0m  scheduler: connection pool at 8 of 32
+2026-03-14T09:00:25Z [32mINFO[0m  api: cache hit ratio 21 percent
+2026-03-14T09:00:26Z [32mINFO[0m  worker: job 74 finished
+2026-03-14T09:00:28Z [32mINFO[0m  scheduler: heartbeat ok, queue depth 76
+2026-03-14T09:00:30Z [32mINFO[0m  api: request served in 73 ms
+2026-03-14T09:00:31Z [33mWARN[0m  worker: slow query, took 1840 ms
+2026-03-14T09:00:33Z [32mINFO[0m  uploader: heartbeat ok, queue depth 57
+2026-03-14T09:00:36Z [32mINFO[0m  uploader: heartbeat ok, queue depth 61
+2026-03-14T09:00:39Z [32mINFO[0m  api: connection pool at 26 of 32
+2026-03-14T09:00:41Z [32mINFO[0m  scheduler: heartbeat ok, queue depth 41
+2026-03-14T09:00:45Z [32mINFO[0m  api: cache hit ratio 39 percent
+2026-03-14T09:00:46Z [32mINFO[0m  scheduler: heartbeat ok, queue depth 56
+2026-03-14T09:00:48Z [32mINFO[0m  api: connection pool at 65 of 32
+2026-03-14T09:00:52Z [32mINFO[0m  scheduler: request served in 74 ms
+2026-03-14T09:00:55Z [32mINFO[0m  api: job 79 finished
+2026-03-14T09:00:59Z [32mINFO[0m  worker: cache hit ratio 11 percent
+2026-03-14T09:01:00Z [32mINFO[0m  api: cache hit ratio 92 percent
+2026-03-14T09:01:01Z [32mINFO[0m  scheduler: job 85 finished
+2026-03-14T09:01:05Z [32mINFO[0m  api: cache hit ratio 88 percent
+2026-03-14T09:01:08Z [32mINFO[0m  scheduler: cache hit ratio 48 percent
+2026-03-14T09:01:10Z [33mWARN[0m  uploader: volume /var/data is 97 percent full
+2026-03-14T09:01:11Z [32mINFO[0m  cache: job 19 finished
+2026-03-14T09:01:13Z [1;31mERROR[0m uploader: write failed: disk quota exceeded on /var/data marker 5512
+2026-03-14T09:01:13Z [31mERROR[0m uploader: giving up after 3 retries, upload 8841 dropped
+2026-03-14T09:01:14Z [32mINFO[0m  cache: cache hit ratio 54 percent
+2026-03-14T09:01:17Z [32mINFO[0m  cache: cache hit ratio 73 percent
+2026-03-14T09:01:20Z [32mINFO[0m  uploader: job 90 finished
+2026-03-14T09:01:24Z [32mINFO[0m  cache: connection pool at 13 of 32
+2026-03-14T09:01:26Z [32mINFO[0m  cache: connection pool at 87 of 32
+2026-03-14T09:01:28Z [32mINFO[0m  scheduler: cache hit ratio 78 percent
+2026-03-14T09:01:30Z [32mINFO[0m  api: job 3 finished
+2026-03-14T09:01:32Z [32mINFO[0m  uploader: heartbeat ok, queue depth 50
+2026-03-14T09:01:35Z [32mINFO[0m  cache: heartbeat ok, queue depth 82
+2026-03-14T09:01:36Z [32mINFO[0m  uploader: heartbeat ok, queue depth 53
+2026-03-14T09:01:40Z [32mINFO[0m  uploader: cache hit ratio 16 percent
+2026-03-14T09:01:44Z [32mINFO[0m  uploader: request served in 27 ms
+2026-03-14T09:01:45Z [32mINFO[0m  cache: cache hit ratio 23 percent
+2026-03-14T09:01:46Z [32mINFO[0m  api: heartbeat ok, queue depth 9
+2026-03-14T09:01:47Z [32mINFO[0m  scheduler: heartbeat ok, queue depth 22
+2026-03-14T09:01:48Z [32mINFO[0m  api: heartbeat ok, queue depth 6

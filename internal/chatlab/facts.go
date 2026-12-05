@@ -22,6 +22,7 @@ type View struct {
 	Taken      int                   // messages that joined a running turn
 	ModelCalls int                   // calls the node made to a model since it started
 	Tainted    bool                  // the chat's session holds outside content
+	Downloads  int                   // files the node fetched from the Bot API
 	Exists     func(rel string) bool // whether a path under the node's folder exists; nil: none does
 	Deleted    int                   // the person's messages the bot deleted
 	ModelSaw   string                // everything a scripted model was sent
@@ -96,6 +97,9 @@ func checkCounts(f Facts, v View) []string {
 	}
 	if f.Deleted != nil && v.Deleted != *f.Deleted {
 		out = append(out, fmt.Sprintf("deleted: wanted %d of the person's messages deleted, found %d", *f.Deleted, v.Deleted))
+	}
+	if f.Downloads != nil && v.Downloads != *f.Downloads {
+		out = append(out, fmt.Sprintf("downloads: wanted %d files fetched from the Bot API, found %d", *f.Downloads, v.Downloads))
 	}
 	if f.Tainted != nil && v.Tainted != *f.Tainted {
 		out = append(out, fmt.Sprintf("tainted: wanted %t, found %t", *f.Tainted, v.Tainted))
