@@ -103,6 +103,9 @@ func TestReplyNote(t *testing.T) {
 		{name: "tainted", msg: event.Message{Reply: bot}, got: found(apples, &event.Origin{Kind: event.OriginTask, Session: "t1", Tainted: true}),
 			want: replyNote{kind: replyTainted, outside: true, line: "[in reply to your message of " + repliedWhen +
 				", from a scheduled task's report; its text is outside content]\n" + tool.WrapExternal(sourceReplied, apples)}},
+		{name: "tainted, a file alone", msg: event.Message{Reply: &event.Replied{Ref: "3", ByBot: true, At: repliedAt, HasFile: true}}, got: found("", &event.Origin{Kind: event.OriginTask, Session: "t1", Tainted: true}),
+			want: replyNote{kind: replyTainted, outside: true, line: "[in reply to your message of " + repliedWhen +
+				", from a scheduled task's report: a message with a file; its text is outside content]"}},
 		{name: "system report", msg: event.Message{Reply: bot}, got: found(apples, &event.Origin{Kind: event.OriginSystem, Tainted: true}),
 			want: replyNote{kind: replyTainted, outside: true, line: "[in reply to your message of " + repliedWhen +
 				", from a system job's report; its text is outside content]\n" + tool.WrapExternal(sourceReplied, apples)}},

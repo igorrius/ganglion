@@ -181,7 +181,7 @@ func botNote(m event.Message, got repliedRow, session, at string, loc *time.Loca
 	current := known && o.Session != "" && o.Session == session
 	switch {
 	case !known || o.Tainted:
-		return taintedNote(head, cmp.Or(src, unknownSource), body, current)
+		return taintedNote(head, cmp.Or(src, unknownSource), body, current, r.HasFile)
 	case current:
 		if job := jobOf(o); job != "" {
 			head += ", " + src + job
@@ -253,13 +253,19 @@ func commandNote(word, at, body string) replyNote {
 // taintedNote is the note of the bot's message from src written tainted or of
 // no known origin: its text wrapped as outside content that taints. One of the
 // current session, whose history holds it already, brings only an excerpt.
-func taintedNote(head, src, body string, current bool) replyNote {
+// A message that holds only a file has no text to wrap and carries the file
+// mark instead (#113).
+func taintedNote(head, src, body string, current, hasFile bool) replyNote {
 	n := replyTextRunes
 	if current {
 		src, n = thisSession, replyExcerptRunes
 	}
+	mark := ""
+	if body == "" {
+		mark = filed(hasFile)
+	}
 	return replyNote{kind: replyTainted, outside: true,
-		line: head + ", from " + src + "; its text is outside content]" + wrapped(body, n)}
+		line: head + ", from " + src + mark + "; its text is outside content]" + wrapped(body, n)}
 }
 
 // ownNote is the note of a reply to the sender's own message, from the

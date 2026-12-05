@@ -450,3 +450,23 @@ func (c *choosingLanguages) Resolve(context.Context, string) (texts.Lang, error)
 	}
 	return texts.English, nil
 }
+
+// A message with a file and no text has no text to take a language from: the person's own
+// language comes from their settings, and the channel's tag is still recorded (#90).
+func TestFileWithoutTextFollowsThePersonsLanguage(t *testing.T) {
+	langs := &fakeLanguages{lang: map[string]texts.Lang{"uk": "uk"}}
+	a := &Agent{d: Deps{Languages: langs, Translate: func(texts.Lang) {}}, log: discardLog()}
+	file := event.File{Kind: event.FilePhoto, Type: "image/jpeg", Size: 2048}
+	tn := &turn{msg: event.Message{From: "uk", Files: []event.File{file}}}
+	if got := a.language(context.Background(), tn); got != "uk" {
+		t.Fatalf("language of a file alone %q, want uk", got)
+	}
+	tn = &turn{event: withLang(outsideMessage(event.Message{From: "uk", Files: []event.File{file}}), "uk")}
+	if !payloads[tn.event.Kind](tn) {
+		t.Fatal("not decoded")
+	}
+	a.noteLanguage(context.Background(), tn)
+	if got := langs.seen["uk"]; got != "uk" {
+		t.Fatalf("seen %q", got)
+	}
+}
