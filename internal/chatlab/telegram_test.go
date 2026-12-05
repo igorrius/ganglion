@@ -263,3 +263,32 @@ func TestSendFileRegistersItsBytes(t *testing.T) {
 		}
 	}
 }
+
+func TestSendFileContent(t *testing.T) {
+	p, fake := newTestPeer(t)
+	if err := p.SendFile(context.Background(), File{Kind: KindDocument, Name: "a.log", Data: []byte("line one\n")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SendFile(context.Background(), File{Kind: KindDocument, Name: "b.log", Size: 7, Data: []byte("x")}); err != nil {
+		t.Fatal(err)
+	}
+	ups := pendingUpdates(t, fake)
+	if len(ups) != 2 {
+		t.Fatalf("%d updates", len(ups))
+	}
+	if got := ups[0].Message.Document.FileSize; got != 9 {
+		t.Errorf("size left out: reported %d, want the content's 9", got)
+	}
+	if got := ups[1].Message.Document.FileSize; got != 7 {
+		t.Errorf("size given: reported %d, want 7", got)
+	}
+	var meta struct {
+		FileSize int64 `json:"file_size"`
+	}
+	if err := json.Unmarshal(postBot(t, fake, "getFile", map[string]any{"file_id": ups[0].Message.Document.FileID}), &meta); err != nil || meta.FileSize != 9 {
+		t.Fatalf("getFile = %+v, %v", meta, err)
+	}
+	if p.Downloads() != 0 {
+		t.Fatalf("%d downloads before any fetch", p.Downloads())
+	}
+}

@@ -192,7 +192,19 @@ as the R38 attempt showed. Two means, both **call**:
 - `model: scripted` runs the same core on a fake model that plays a list of
   answers. A mechanic that needs a model to repeat an identical call, such as
   R38, is tested this way, with no model cost. The scenario says so in `why`,
-  and only facts apply.
+  and only facts apply. A scripted call's arguments may name what no script
+  can know: `$BUILD` (a module build's digest), `$JOB` (a reminder's job) and
+  `$FILE`, the id of the newest document the node announced to the model with
+  `[file came: document, …, id <id>]`. The lab reads it from the model's own
+  request, so it stays off the node's tables and the id stays random. A
+  request with no such note leaves the token in place, the call fails and so
+  does the scenario.
+- A file the owner sends (`send:`) holds `text:` (inline) or `file:` (a path
+  under the scenario's directory, `files/` by custom), not both. With neither
+  it holds one fixed line. Its `size` is the content's length when left out.
+  The fact `downloads: n` counts the fetches of file bytes the node made from
+  the fake Bot API (`getFile` calls are not counted), so a scenario can show
+  that a second read is served from the node's own copy.
 
 **A scenario must be able to fail.** Each scenario states in `why` the bug it
 guards against. The plan proves the runner on seeded faults (section 8).

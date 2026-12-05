@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
+name: file-log-read
+why: A log the owner sends as application/octet-stream must be read page by page from one download, and what it holds is outside content (R-FILE-1..6).
+covers:
+  - files/**
+  - tool/builtin/file.go
+  - agent/files.go
+  - config/files.go
+  - transport/telegram/fetch.go
+  - transport/telegram/files.go
+  - transport/telegram/telegramtest/files.go
+model: scripted
+script:
+  - {tool: file.read, args: '{"id":"$FILE","length":2000}'}
+  - {tool: file.read, args: '{"id":"$FILE","start":2000,"length":2000}'}
+  - {say: "The upload failed because the disk quota was exceeded on /var/data (marker 5512)."}
+steps:
+  - send: {kind: document, name: app.log, type: application/octet-stream, file: files/app.log, caption: "What went wrong in this log?"}
+  - facts:
+      journal:
+        - {tool: file.read, decision: allowed, count: 2}
+        - {tool: file.read, decision: allowed, result_contains: "disk quota exceeded on /var/data marker 5512", count: 1}
+      reply: {contains: "marker 5512"}
+      tainted: true
+      downloads: 1
+      questions: 0

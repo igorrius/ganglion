@@ -48,3 +48,20 @@ func repeat(c byte, n int) string {
 	}
 	return string(b)
 }
+
+func TestWithFileTakesTheNewestDocumentId(t *testing.T) {
+	req := providertest.Request{Messages: []map[string]any{
+		{"role": "user", "content": "[file came: document, text/csv, 1.0 KB, id f3k9x2mn; its name: a.csv]"},
+		{"role": "tool", "content": "file f3k9x2mn: characters 0–5 of 5"},
+		{"role": "user", "content": "[file came: document, application/octet-stream, 3.3 KB, id f7q2b0dm]"},
+	}}
+	if got := withFile(`{"id":"$FILE","start":2000}`, req); got != `{"id":"f7q2b0dm","start":2000}` {
+		t.Fatalf("args = %s", got)
+	}
+	photo := providertest.Request{Messages: []map[string]any{
+		{"role": "user", "content": "[file came: photo, image/jpeg, 2.0 KB; you cannot open files yet]"},
+	}}
+	if got := withFile(`{"id":"$FILE"}`, photo); got != `{"id":"$FILE"}` {
+		t.Fatalf("with no id known the token stays: %s", got)
+	}
+}

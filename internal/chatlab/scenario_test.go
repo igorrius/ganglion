@@ -256,3 +256,43 @@ steps:
 		t.Fatalf("facts %+v", f)
 	}
 }
+
+func TestLoadScenarioFileContent(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "files"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "files", "a.log"), []byte("from disk\x00"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadScenario(writeScenario(t, dir, "x", `name: x
+why: y
+steps:
+  - send: {kind: document, name: a.log, file: files/a.log}
+  - send: {kind: document, name: b.txt, text: "inline\n"}
+  - send: {kind: document, name: c.txt}
+  - facts: {downloads: 1}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Steps[0].Send.Data; string(got) != "from disk\x00" {
+		t.Errorf("file content %q", got)
+	}
+	if got := s.Steps[1].Send.Data; string(got) != "inline\n" {
+		t.Errorf("text content %q", got)
+	}
+	if s.Steps[2].Send.Data != nil {
+		t.Errorf("a file with no content got %q", s.Steps[2].Send.Data)
+	}
+	for name, send := range map[string]string{
+		"both":    `{kind: document, text: a, file: files/a.log}`,
+		"outside": `{kind: document, file: ../x}`,
+		"missing": `{kind: document, file: files/none.log}`,
+	} {
+		_, err := LoadScenario(writeScenario(t, dir, "x", "name: x\nwhy: y\nsteps:\n  - send: "+send+"\n  - facts: {files: 1}\n"))
+		if err == nil {
+			t.Errorf("%s: a bad file loaded", name)
+		}
+	}
+}

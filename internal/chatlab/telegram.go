@@ -18,8 +18,8 @@ import (
 // a number follows, so each file has its own bytes.
 const labFile = "lab-file"
 
-// labFileText is what a file a lab peer sends holds: the scenario gives no
-// content.
+// labFileText is what a file a lab peer sends holds when the scenario gives
+// no content.
 const labFileText = "Lab file: no content was given.\n"
 
 // The other listed person of a scenario's Writing.
@@ -64,6 +64,13 @@ func (p *Telegram) Write(w Writing) {
 // SendFile implements Peer.
 func (p *Telegram) SendFile(_ context.Context, f File) error {
 	id := fmt.Sprintf("%s-%d", labFile, p.file.Add(1))
+	data := f.Data
+	if data == nil {
+		data = []byte(labFileText)
+	}
+	if f.Size == 0 && f.Data != nil {
+		f.Size = int64(len(data))
+	}
 	var extra map[string]any
 	switch f.Kind {
 	case KindDocument:
@@ -75,10 +82,14 @@ func (p *Telegram) SendFile(_ context.Context, f File) error {
 	default:
 		return fmt.Errorf("chatlab: file kind %q", f.Kind)
 	}
-	p.fake.AddFile(id, []byte(labFileText))
+	p.fake.AddFile(id, data)
 	p.last.Store(p.fake.AddMessage(telegramtest.Incoming{ChatID: p.chat, UserID: p.chat, Name: p.name, Caption: f.Caption, Extra: extra}))
 	return nil
 }
+
+// Downloads is how many times the node fetched a file's bytes from the fake
+// Bot API (not counting getFile).
+func (p *Telegram) Downloads() int { return p.fake.Calls("file") }
 
 // Press implements Peer.
 func (p *Telegram) Press(_ context.Context, label string) error {

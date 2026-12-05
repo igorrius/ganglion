@@ -31,14 +31,19 @@ const (
 	KindPhoto    = "photo"
 )
 
-// File is a file the person sends; its content does not matter to a node
-// that cannot open files yet.
+// File is a file the person sends. Its content is Text or the file Path names,
+// not both; with neither, the peer gives it a fixed line of text. Size is what
+// the channel says it is: the content's length when left out.
 type File struct {
 	Kind    string `yaml:"kind"` // KindDocument or KindPhoto
 	Name    string `yaml:"name"`
 	Type    string `yaml:"type"` // MIME type
 	Size    int64  `yaml:"size"`
 	Caption string `yaml:"caption"`
+	Text    string `yaml:"text"` // the content, inline
+	Path    string `yaml:"file"` // the content, a file under the scenario's directory
+	// Data is the content, read by LoadScenario from Text or Path; nil for none.
+	Data []byte `yaml:"-" json:"-"`
 }
 
 // Attachment is a file shown with a message.

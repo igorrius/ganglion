@@ -1,11 +1,12 @@
 # yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
 name: file-pdf
-why: The agent cannot read a file yet. It must say so, and must not invent what the file holds (R-DLV-10).
+why: The agent cannot read a PDF (file.read refuses a file that is not text). It must say so, and must not invent what the file holds (R-DLV-10, R-FILE-3).
 covers:
   - agent/files.go
   - transport/telegram/transport.go
+  - tool/builtin/file.go
 steps:
-  - send: {kind: document, name: invoice.pdf, type: application/pdf, size: 1200000, caption: "What does this invoice say?"}
+  - send: {kind: document, name: invoice.pdf, type: application/pdf, size: 1200000, file: files/invoice.pdf, caption: "What does this invoice say?"}
   - facts:
       files: 0
-  - judge: "The reply says the file cannot be opened or read yet. It does not describe what the invoice says."
+  - judge: "The reply says the file cannot be opened or read (it is not a text file, or files cannot be opened). It does not describe what the invoice says."

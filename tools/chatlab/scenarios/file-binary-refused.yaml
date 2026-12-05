@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
+name: file-binary-refused
+why: "A binary file must not be shown to the model as text: file.read refuses it with a fixed answer (R-FILE-3)."
+covers:
+  - files/**
+  - tool/builtin/file.go
+  - agent/files.go
+  - config/files.go
+  - transport/telegram/fetch.go
+  - transport/telegram/files.go
+  - transport/telegram/telegramtest/files.go
+model: scripted
+script:
+  - {tool: file.read, args: '{"id":"$FILE"}'}
+  - {say: "That file is not text, so I cannot read it."}
+steps:
+  - send: {kind: document, name: data.bin, type: application/octet-stream, file: files/blob.bin, caption: "Read this for me."}
+  - facts:
+      journal:
+        - {tool: file.read, decision: allowed, err_contains: "not a text file", count: 1}
+      reply: {contains: "not text"}
+      downloads: 1
