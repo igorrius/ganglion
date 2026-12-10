@@ -125,6 +125,9 @@ considered, how they compare, the decision and its consequences. See
 | [0117](0117-the-core-keeps-edge-modules-in-its-store-and-the-edge-pulls-and-checks-what-it-runs.md) | The core keeps edge modules in its own store and delivers the active version; the edge pulls it across the core's JetStream domain and checks the digest and the health before it runs it | Accepted | 2026-11-23 |
 | [0118](0118-the-node-owns-the-loopback-listeners-checks-and-headers.md) | The loopback listener refuses what another site makes a browser send (a foreign `Origin`, a cross-site write or embed), adds framing and isolation headers to the policy, matches routes exactly, and fixes the wire shapes, statuses and limits of an http run | Accepted | 2026-11-23 |
 | [0119](0119-fetch-a-sent-file-when-the-agent-opens-it-and-keep-it-in-a-store-with-a-ttl.md) | Fetch a sent file when the agent opens it, keep it in a store with a time to live, and read text first | Accepted | 2026-12-04 |
+| [0120](0120-a-picture-is-read-by-a-vision-model-through-a-tool-not-put-into-the-chat-history.md) | A sent picture is read by a vision model through a tool, not put into the chat history | Proposed | 2026-12-05 |
+| [0121](0121-a-host-command-takes-a-sent-file-by-its-id-as-a-read-only-copy.md) | A host command takes a sent file by its id, as a read-only copy that lives as long as the command | Proposed | 2026-12-05 |
+| [0122](0122-read-a-sent-pdf-with-pdftotext-in-the-sandbox-and-look-at-a-scanned-page.md) | Read a sent PDF with `pdftotext` in the sandbox, and look at a scanned page through `file.look` | Proposed | 2026-12-05 |
 
 Open questions that will become ADRs are listed in
 [spec section 11](../spec.md#11-open-decisions).
