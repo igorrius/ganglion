@@ -1,6 +1,6 @@
 # ADR-0120: A sent picture is read by a vision model through a tool, not put into the chat history
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-05
 - **Deciders:** Igor Artasevych
 - **Spec:** [7.18](../spec.md#718-files-sent-to-the-agent) (R-FILE-1…6), [7.3](../spec.md#73-model-router) (R-RTR-1, R-RTR-4, R-RTR-6), [7.6](../spec.md#76-action-policies-and-risk-classes) (R-POL-6), [14](../spec.md#14-not-now); [ADR-0020](0020-neutral-history-as-conversation-state.md), [ADR-0060](0060-models-by-purpose.md), [ADR-0119](0119-fetch-a-sent-file-when-the-agent-opens-it-and-keep-it-in-a-store-with-a-ttl.md); [#86](https://github.com/igorrius/ganglion/issues/86)
@@ -85,8 +85,14 @@ With it:
 - The vision call has no tools, no history and the session's privacy:
   in a `local-only` session only local vision models are candidates.
 - An album is one turn ([#86](https://github.com/igorrius/ganglion/issues/86)):
-  the transport joins the messages of one `media_group_id` that arrive
-  within a short window, so "what is on these photos?" asks once.
+  the messages of one `media_group_id` that arrive within a short window
+  are answered once, so "what is on these photos?" asks once. The
+  transport marks each message with its album and puts it in the inbox
+  as before; the turn of the first one waits out the window and takes the
+  rest from the inbox, as it takes messages behind it (R-LIVE-1). So an
+  update is still confirmed only once it is stored (R-DLV-2). (Settled on
+  acceptance, 2026-12-10: joining inside the transport would hold updates
+  unconfirmed.)
 
 ## Security
 

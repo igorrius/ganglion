@@ -109,7 +109,7 @@ func Start(ctx context.Context, o NodeOptions) (n *Node, err error) {
 	}
 	models, keys := o.Models, o.Keys
 	if o.Scenario.Model == ModelScripted {
-		models, keys, n.scripted = scriptedModel(closers, o.Scenario.Script, o.Scenario.Review, n.write)
+		models, keys, n.scripted = scriptedModel(closers, o.Scenario, n.write)
 	}
 	return n, n.run(ctx, o, models, keys)
 }
@@ -339,20 +339,27 @@ func copyDir(src, dst string) error {
 // scriptedModel starts a fake model that plays script, one step per request,
 // and then says "ok". The memory check goes to a model of its own, so it
 // never takes a step, and so does the memory review, which plays review
-// and then answers that there is nothing to store.
-func scriptedModel(owner *program, script []ScriptStep, review []string, write func(Writing)) (settings.Models, map[string]string, *providertest.Server) {
+// and then answers that there is nothing to store. A vision model of its own
+// answers a look at a picture from the scenario's vision answers (none when
+// the scenario says vision_off).
+func scriptedModel(owner *program, s Scenario, write func(Writing)) (settings.Models, map[string]string, *providertest.Server) {
 	const (
 		key      = "scripted"
 		provider = "script"
 		guard    = "guard"    // the model of the memory check and the housekeeping
 		reviewer = "reviewer" // the model of the memory review
 	)
+	script, review := s.Script, s.Review
 	fake := providertest.NewServer(owner, key)
 	var mu sync.Mutex
 	next, reviewed := 0, 0
+	look := visionAnswers(s.Vision)
 	fake.Respond(func(r providertest.Request) providertest.Answer {
 		if r.Model == guard {
 			return providertest.Answer{Text: `{"ok":true,"reason":""}`}
+		}
+		if r.Model == LabVisionModel {
+			return look(r)
 		}
 		if r.Model == reviewer {
 			mu.Lock()
@@ -396,7 +403,58 @@ func scriptedModel(owner *program, script []ScriptStep, review []string, write f
 			router.PurposeMemory:    {{Model: reviewer}},
 		},
 	}
+	if !s.VisionOff {
+		models.Models = append(models.Models, settings.ModelDef{ID: LabVisionModel, Provider: provider, Name: LabVisionModel, Vision: true, Context: 200_000})
+		models.Purposes[router.PurposeVision] = []settings.Choice{{Model: LabVisionModel}}
+	}
 	return models, map[string]string{provider: key}, fake
+}
+
+// LabVisionModel is the id of the scripted node's vision model.
+const LabVisionModel = "vision"
+
+// carriesImage reports whether a message of r has an image part (an image_url
+// with a data URL of an image), as the openai client sends a picture.
+func carriesImage(r providertest.Request) bool {
+	for _, msg := range r.Messages {
+		parts, ok := msg["content"].([]any)
+		if !ok {
+			continue
+		}
+		for _, p := range parts {
+			part, ok := p.(map[string]any)
+			if !ok || part["type"] != "image_url" {
+				continue
+			}
+			img, ok := part["image_url"].(map[string]any)
+			if !ok {
+				continue
+			}
+			if u, ok := img["url"].(string); ok && strings.HasPrefix(u, "data:image/") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// visionAnswers plays the scenario's vision answers in order, then "a
+// picture"; a request without a picture gets a text a fact catches.
+func visionAnswers(answers []string) providertest.Responder {
+	var mu sync.Mutex
+	looked := 0
+	return func(r providertest.Request) providertest.Answer {
+		mu.Lock()
+		defer mu.Unlock()
+		looked++
+		switch {
+		case !carriesImage(r):
+			return providertest.Answer{Text: "NO IMAGE IN THE REQUEST"}
+		case looked > len(answers):
+			return providertest.Answer{Text: "a picture"}
+		}
+		return providertest.Answer{Text: answers[looked-1]}
+	}
 }
 
 // pageNet serves a scenario's pages from a local server at a public-looking
@@ -596,7 +654,7 @@ func ReadView(ctx context.Context, n *Node, last []Message) (View, error) {
 		Exists: func(rel string) bool {
 			_, err := os.Lstat(filepath.Join(n.dir, rel))
 			return err == nil
-		}, Deleted: n.deleted(), ModelSaw: n.modelSaw(), Downloads: n.peer.Downloads()}
+		}, Deleted: n.deleted(), ModelSaw: n.modelSaw(), Downloads: n.peer.Downloads(), Looks: n.looks()}
 	if err := n.db.QueryRowContext(ctx, `SELECT count(*) FROM inbox WHERE taken_by IS NOT NULL`).Scan(&v.Taken); err != nil {
 		return View{}, fmt.Errorf("chatlab: inbox: %w", err)
 	}

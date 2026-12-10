@@ -119,14 +119,31 @@ func TestDocumentIsRecordedAndNoteNamesItsID(t *testing.T) {
 	}
 }
 
-// A photo is recorded but keeps the old note: only a document can be read.
-func TestPhotoKeepsTheOldNote(t *testing.T) {
+// Without a vision model a photo is recorded, but its note says the agent
+// cannot look at pictures (R-FILE-10).
+func TestPhotoWithoutVisionSaysSo(t *testing.T) {
 	e := newEnv(t, Config{}, nil)
 	e.deps.Files = &recorder{}
 	e.a = New(overDefaults(Config{}), e.deps)
 	e.turn(t, outsideMessage(event.Message{From: owner, Name: "Igor", Files: []event.File{photo}}))
-	if last := lastUserRaw(e.smart.requests()[0]); !strings.Contains(last, "[file came: photo, image/jpeg, 2.0 KB; you cannot open files yet]") {
+	if last := lastUserRaw(e.smart.requests()[0]); !strings.Contains(last, "[file came: photo, image/jpeg, 2.0 KB; you cannot look at pictures yet]") {
 		t.Fatalf("last user message %q", last)
+	}
+}
+
+// With a vision model a photo's note names its id, which file.look takes,
+// and the core rules say how (R-FILE-6, R-FILE-10).
+func TestPhotoWithVisionNamesItsID(t *testing.T) {
+	e := newEnv(t, Config{}, nil)
+	e.deps.Files = &recorder{}
+	e.a = New(overDefaults(Config{Vision: true}), e.deps)
+	e.turn(t, outsideMessage(event.Message{From: owner, Name: "Igor", Files: []event.File{photo}}))
+	req := e.smart.requests()[0]
+	if last := lastUserRaw(req); !strings.Contains(last, "[file came: photo, image/jpeg, 2.0 KB, id f3k9x2m]") {
+		t.Fatalf("last user message %q", last)
+	}
+	if !strings.Contains(req.Messages[0].Content, "file.look") {
+		t.Fatal("the core rules do not mention file.look")
 	}
 }
 

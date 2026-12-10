@@ -33,6 +33,11 @@ type Message struct {
 	// GroupTitle is the group's name, outside text.
 	Group      string `json:"group,omitempty"`
 	GroupTitle string `json:"group_title,omitempty"`
+	// Album is the channel's id of a group of messages sent together (an
+	// album: several photos or documents), the same for each of them and
+	// meaningful within one conversation; "" for a lone message. The agent
+	// joins an album into one turn (R-LIVE-1).
+	Album string `json:"album,omitempty"`
 }
 
 // Replied is a message a person answered with a reply, as the channel reports it

@@ -109,6 +109,20 @@ func (n *Node) deleted() int {
 	return c
 }
 
+// looks is how many calls the scripted vision model has had; 0 for a real model.
+func (n *Node) looks() int {
+	if n.scripted == nil {
+		return 0
+	}
+	c := 0
+	for _, r := range n.scripted.Requests() {
+		if r.Model == LabVisionModel {
+			c++
+		}
+	}
+	return c
+}
+
 // modelSaw is everything the scripted model was sent; "" for a real one.
 func (n *Node) modelSaw() string {
 	if n.scripted == nil {

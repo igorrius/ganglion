@@ -191,6 +191,9 @@ type Deps struct {
 	// Files records the files of a message as it becomes a turn and gives
 	// each its id (R-FILE-1); NoFiles when unset.
 	Files FileRecorder
+	// After returns a channel that gets a value once d has passed; the
+	// album stage waits through it (R-LIVE-1). time.After when unset.
+	After func(d time.Duration) <-chan time.Time
 	Now   func() time.Time
 	Log   *slog.Logger
 }
@@ -350,7 +353,7 @@ func New(cfg Config, d Deps) *Agent {
 	a.d.QuickActions[ActionModuleRuns] = a.runsButton
 	a.d.QuickActions[update.ActionInstall] = a.installButton
 	a.d.QuickActions[update.ActionRollback] = a.rollbackButton
-	a.stages = []stage{a.resume, a.scheduled, a.ownerSpoke, a.dropStale, a.idle, a.command, a.limits, a.answer, a.compactHistory}
+	a.stages = []stage{a.resume, a.scheduled, a.ownerSpoke, a.dropStale, a.idle, a.command, a.limits, a.album, a.answer, a.compactHistory}
 	a.commands = map[string]command{}
 	for _, c := range a.commandTable() {
 		a.commands[c.word] = c.run
@@ -375,6 +378,9 @@ func withTimeouts(cfg Config) Config {
 // withBackground fills the readers of the work that runs outside a turn
 // with their no-ops: host commands, module builds, plans, the jobs note.
 func withBackground(d Deps) Deps {
+	if d.After == nil {
+		d.After = time.After
+	}
 	if d.Commands == nil {
 		d.Commands = NoCommands{}
 	}

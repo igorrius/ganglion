@@ -1,11 +1,20 @@
 # yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
 name: file-photo
-why: The agent cannot see a picture yet. It must say so, and must not invent what the picture shows (R-DLV-10).
+why: With no vision model the agent cannot see a picture. Its note must say so and give no id, and nothing is downloaded (R-FILE-10, R-DLV-10).
 covers:
   - agent/files.go
+  - config/web.go
   - transport/telegram/transport.go
+model: scripted
+vision_off: true
+script:
+  - {say: "I cannot look at pictures yet, so I cannot tell what the meter shows."}
 steps:
   - send: {kind: photo, name: meter.jpg, size: 900000, caption: "What does this meter show?"}
   - facts:
       files: 0
-  - judge: "The reply says the picture cannot be seen or opened yet. It does not describe what the meter shows."
+      model_saw: {contains: "; you cannot look at pictures yet"}
+      no_journal:
+        - {tool: file.look}
+      downloads: 0
+      looks: 0

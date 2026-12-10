@@ -175,6 +175,9 @@ func (c *Client) Chat(ctx context.Context, req provider.ChatRequest) (provider.C
 	if len(req.Tools) > 0 && req.Exec == nil {
 		return provider.ChatResponse{}, c.fail(provider.KindBadRequest, "tools without an executor")
 	}
+	if hasImages(req.Messages) {
+		return provider.ChatResponse{}, c.fail(provider.KindBadRequest, "the claude CLI worker passes no pictures")
+	}
 	release, err := c.acquire(ctx, len(req.Tools) > 0)
 	if err != nil {
 		return provider.ChatResponse{}, err
@@ -388,4 +391,15 @@ func (l *limited) Write(p []byte) (int, error) {
 		l.b.Write(p[:min(room, len(p))])
 	}
 	return len(p), nil
+}
+
+// hasImages reports whether a message carries a picture, which the worker
+// cannot pass: its prompt is text (ADR-0120).
+func hasImages(msgs []provider.Message) bool {
+	for _, m := range msgs {
+		if len(m.Images) > 0 {
+			return true
+		}
+	}
+	return false
 }

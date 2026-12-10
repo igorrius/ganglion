@@ -54,7 +54,7 @@ func (a *Agent) answer(ctx context.Context, t *turn) (bool, error) {
 	a.report(t, t.refs[0], event.StageThinking)
 	note := a.classifyReply(ctx, t, t.msg, a.lookupReplied(ctx, t.event.Source, t.event.Conv, t.msg))
 	t.msg = a.recordFiles(ctx, t, t.msg)
-	content, outside := userContent(t.msg, note)
+	content, outside := userContent(t.msg, note, a.cfg.Vision)
 	if outside {
 		t.state.Tainted = true // before the model runs: its calls in this turn see it
 	}
@@ -72,8 +72,8 @@ const sourceForwarded = "forwarded message"
 // outside content: a forward, an outside note, a reply to a message in
 // another chat (ruling R35, R-DLV-14). Files that came with it are noted
 // after it, a named one as outside content (R-DLV-10).
-func userContent(m event.Message, note replyNote) (content string, outside bool) {
-	notes, named := fileNotes(m.Files)
+func userContent(m event.Message, note replyNote, vision bool) (content string, outside bool) {
+	notes, named := fileNotes(m.Files, vision)
 	if m.Forwarded {
 		return speaker(m) + ": " + tool.WrapExternal(sourceForwarded, m.Text) + notes, true
 	}

@@ -22,10 +22,11 @@ const (
 	PurposeTranslate Purpose = "translate" // fixed texts into a language with no file (R-LANG-5)
 	PurposeMemory    Purpose = "memory"    // the memory review: missed facts in a quiet conversation (R-MEM-8)
 	PurposeCode      Purpose = "code"      // writing modules and skills (P3)
+	PurposeVision    Purpose = "vision"    // looking at a picture sent to the agent (file.look, ADR-0120)
 )
 
 // Purposes lists every purpose, in the order the file shows them.
-var Purposes = []Purpose{PurposeChat, PurposeCheck, PurposeCompact, PurposeTranslate, PurposeMemory, PurposeCode}
+var Purposes = []Purpose{PurposeChat, PurposeCheck, PurposeCompact, PurposeTranslate, PurposeMemory, PurposeCode, PurposeVision}
 
 // Effort is a model's reasoning effort; "" leaves the provider's default.
 type Effort string

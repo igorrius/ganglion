@@ -200,3 +200,29 @@ func TestNoEffortSendsNoField(t *testing.T) {
 		t.Fatalf("an unset effort is sent: %v", body)
 	}
 }
+
+// A user message's pictures go as content parts after its text, each a
+// data URL; the other messages keep plain content (ADR-0120).
+func TestImagesGoAsContentParts(t *testing.T) {
+	fake := providertest.NewServer(t, key)
+	msgs := []provider.Message{
+		{Role: provider.RoleSystem, Content: "look"},
+		{Role: provider.RoleUser, Content: "what is on it?", Images: []provider.Image{{MIME: "image/png", Data: []byte{1, 2, 3}}}},
+	}
+	if _, err := New("or", fake.URL(), key).Chat(context.Background(), provider.ChatRequest{Model: "v", Messages: msgs}); err != nil {
+		t.Fatal(err)
+	}
+	got := fake.Requests()[0].Messages
+	if got[0]["content"] != "look" {
+		t.Fatalf("system = %v", got[0])
+	}
+	parts, _ := got[1]["content"].([]any)
+	if len(parts) != 2 {
+		t.Fatalf("user content = %v", got[1]["content"])
+	}
+	text, img := parts[0].(map[string]any), parts[1].(map[string]any)
+	url, _ := img["image_url"].(map[string]any)
+	if text["type"] != "text" || text["text"] != "what is on it?" || img["type"] != "image_url" || url["url"] != "data:image/png;base64,AQID" {
+		t.Fatalf("parts = %v", parts)
+	}
+}

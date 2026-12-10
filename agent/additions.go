@@ -155,7 +155,7 @@ func (a *Agent) join(ctx context.Context, t *turn, msgs, added []provider.Messag
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for i, add := range adds {
-		content, outside := userContent(recorded[i], a.classifyReply(ctx, t, recorded[i], got[i]))
+		content, outside := userContent(recorded[i], a.classifyReply(ctx, t, recorded[i], got[i]), a.cfg.Vision)
 		if outside {
 			t.state.Tainted = true
 		}

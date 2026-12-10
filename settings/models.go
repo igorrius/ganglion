@@ -97,7 +97,7 @@ func (m Models) RouterModels() []router.Model {
 
 // RouterPurposes returns each purpose's list; check, compact and
 // translate fall back to chat's list, memory to check's (and so to chat's),
-// code has no fallback (ruling 2; R-RTR-6).
+// code and vision have no fallback (ruling 2; R-RTR-6, ADR-0120).
 func (m Models) RouterPurposes() map[router.Purpose][]router.Choice {
 	out := map[router.Purpose][]router.Choice{}
 	for p, list := range m.Purposes {
@@ -217,8 +217,12 @@ func isLocalURL(s string) bool {
 	return err == nil && slices.Contains([]string{"localhost", "127.0.0.1", "::1"}, u.Hostname())
 }
 
-// owner is a model's provider, for the efforts it takes.
-type owner struct{ name, typ string }
+// owner is a model's provider, for the efforts it takes, and whether the
+// model reads pictures, for the vision purpose.
+type owner struct {
+	name, typ string
+	vision    bool
+}
 
 // checkModels returns each model's provider by id.
 func (m *Models) checkModels(path string, types map[string]string) (map[string]owner, error) {
@@ -241,7 +245,7 @@ func (m *Models) checkModels(path string, types map[string]string) (map[string]o
 		case types[d.Provider] == "":
 			return nil, pathError(at+".provider", fmt.Sprintf("no provider %q", d.Provider))
 		}
-		owners[d.ID] = owner{d.Provider, types[d.Provider]}
+		owners[d.ID] = owner{name: d.Provider, typ: types[d.Provider], vision: d.Vision}
 	}
 	return owners, nil
 }
@@ -272,7 +276,7 @@ func (m *Models) checkPurposes(path string, owners map[string]owner) error {
 			return pathError(at, "must list at least one model; leave the key out to use chat's list")
 		}
 		for i, c := range list {
-			if err := checkChoice(fmt.Sprintf("%s[%d]", at, i), c, owners); err != nil {
+			if err := checkChoice(fmt.Sprintf("%s[%d]", at, i), p, c, owners); err != nil {
 				return err
 			}
 		}
@@ -280,12 +284,19 @@ func (m *Models) checkPurposes(path string, owners map[string]owner) error {
 	return nil
 }
 
-// checkChoice checks that c names a model and an effort its provider takes.
-func checkChoice(at string, c Choice, owners map[string]owner) error {
+// checkChoice checks that c names a model and an effort its provider
+// takes, and for the vision purpose a model that reads pictures.
+func checkChoice(at string, p router.Purpose, c Choice, owners map[string]owner) error {
 	o, ok := owners[c.Model]
-	switch {
-	case !ok:
+	if !ok {
 		return pathError(at+".model", fmt.Sprintf("no model %q", c.Model))
+	}
+	if p == router.PurposeVision {
+		if err := checkVision(at, c, o); err != nil {
+			return err
+		}
+	}
+	switch {
 	case c.Effort == "":
 		return nil
 	case !slices.Contains(efforts[TypeClaudeCLI], c.Effort):
@@ -295,6 +306,23 @@ func checkChoice(at string, c Choice, owners map[string]owner) error {
 	}
 	return nil
 }
+
+// checkVision checks that a choice of the vision purpose is a model that
+// reads pictures, over a provider that can send one (ADR-0120): the claude
+// CLI worker passes text only.
+func checkVision(at string, c Choice, o owner) error {
+	switch {
+	case !o.vision:
+		return pathError(at+".model", fmt.Sprintf("model %q does not read pictures; mark it vision: true or list another", c.Model))
+	case o.typ != TypeOpenAI:
+		return pathError(at+".model", fmt.Sprintf("provider %q (%s) cannot send a picture; list a model of an openai provider", o.name, o.typ))
+	}
+	return nil
+}
+
+// VisionOn reports whether the vision purpose lists a model, so file.look
+// is offered (ADR-0120). It has no default.
+func (m Models) VisionOn() bool { return len(m.Purposes[router.PurposeVision]) > 0 }
 
 // orList is "a, b or c".
 func orList(es []router.Effort) string {

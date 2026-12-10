@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
+name: file-album-one-turn
+why: An album of two photos arrives as two messages; they must be answered in one turn that sees both photo notes, not as two turns with one answer each (R-LIVE-1, #86).
+covers:
+  - agent/album.go
+  - agent/files.go
+  - vision/**
+  - tool/builtin/file_look.go
+  - transport/telegram/transport.go
+model: scripted
+vision:
+  - "A dial showing 04512 (marker 6603)."
+script:
+  - {tool: file.look, args: '{"id":"$FILE","question":"What is in the picture?"}'}
+  - {say: "The second picture shows a dial (marker 6603)."}
+steps:
+  - send:
+      caption: "Here are the meter and its back."
+      album:
+        - {kind: photo, file: files/meter.jpg}
+        - {kind: photo, file: files/meter-back.jpg}
+  - facts:
+      # Two notes in one message: the second one follows the first.
+      model_saw: {contains: "]\n[file came: photo"}
+      reply: {contains: "marker 6603"}
+      replies: 1
+      looks: 1
+      downloads: 1
+      files: 0

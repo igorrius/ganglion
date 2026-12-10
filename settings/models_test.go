@@ -37,6 +37,27 @@ func TestPurposesAndDefaults(t *testing.T) {
 	if _, ok := p[router.PurposeCode]; ok {
 		t.Fatal("code has no default")
 	}
+	if _, ok := p[router.PurposeVision]; ok || f.Models.VisionOn() {
+		t.Fatal("vision has no default")
+	}
+}
+
+// The vision purpose takes only models tagged vision, over an openai
+// provider: the claude CLI worker passes no picture (ADR-0120).
+func TestVisionPurpose(t *testing.T) {
+	seeing := strings.Replace(models, "context: 1048576,", "context: 1048576, vision: true,", 1)
+	f, err := settings.Parse([]byte(seeing + "    vision: [{model: flash}]\n"))
+	if err != nil || !f.Models.VisionOn() || f.Models.RouterPurposes()[router.PurposeVision][0].Model != "flash" {
+		t.Fatalf("vision: %v, %+v", err, f.Models.Purposes)
+	}
+	for name, c := range map[string]struct{ src, want string }{
+		"no tag":     {models + "    vision: [{model: flash}]\n", `models.purposes.vision[0].model: model "flash" does not read pictures`},
+		"claude cli": {strings.Replace(models, "tools: true, context: 200000}", "tools: true, context: 200000, vision: true}", 1) + "    vision: [{model: sonnet}]\n", `provider "claude" (claude-cli) cannot send a picture`},
+	} {
+		if _, err := settings.Parse([]byte(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v; want %q", name, err, c.want)
+		}
+	}
 }
 
 func TestModelsErrors(t *testing.T) {

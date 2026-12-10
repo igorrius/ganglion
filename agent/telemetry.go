@@ -33,6 +33,7 @@ type instruments struct {
 	compactions  metric.Int64Counter
 	additions    metric.Int64Counter
 	skippedCalls metric.Int64Counter
+	albumJoined  metric.Int64Counter
 	quotes       metric.Int64Counter
 	runsEnded    metric.Int64Counter
 	inboxErrors  metric.Int64Counter
@@ -61,6 +62,7 @@ func newInstruments() instruments {
 	in.ended, _ = m.Int64Counter("ganglion.sessions.ended", metric.WithDescription("Sessions archived, by what ended them: idle, new, resume."))
 	in.compactions, _ = m.Int64Counter("ganglion.compactions", metric.WithDescription("History compactions, by result: ok, failed."))
 	in.additions, _ = m.Int64Counter("ganglion.additions.taken", metric.WithDescription("Messages that joined a running turn."))
+	in.albumJoined, _ = m.Int64Counter("ganglion.agent.album_joined", metric.WithDescription("Messages of an album joined into the turn of its first message."))
 	in.skippedCalls, _ = m.Int64Counter("ganglion.additions.skipped_calls", metric.WithDescription("Tool calls not run because an addition waited."))
 	in.quotes, _ = m.Int64Counter("ganglion.additions.quotes", metric.WithDescription("Answers sent as overtaken by a later message, by result: stored, with_turn."))
 	in.inboxErrors, _ = m.Int64Counter("ganglion.additions.inbox_errors", metric.WithDescription("Reads of what waits behind a turn that failed; the messages keep their own turns."))

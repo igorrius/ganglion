@@ -37,9 +37,16 @@ type Scenario struct {
 	Script  []ScriptStep `yaml:"script"`
 	// Review is the scripted memory review's answers, in order: JSON the
 	// review parses (R-MEM-8). After them it answers {"ops":[]}.
-	Review  []string `yaml:"review"`
-	Pages   []Page   `yaml:"pages"`
-	Modules []Module `yaml:"modules"`
+	Review []string `yaml:"review"`
+	// Vision is the scripted vision model's answers, in order: what it says it
+	// sees in a picture. After them it answers "a picture". The answer is
+	// "NO IMAGE IN THE REQUEST" when the request carried no image part.
+	Vision []string `yaml:"vision"`
+	// VisionOff takes the vision model out of the scripted node, so the agent
+	// is not offered file.look and cannot look at a picture.
+	VisionOff bool     `yaml:"vision_off"`
+	Pages     []Page   `yaml:"pages"`
+	Modules   []Module `yaml:"modules"`
 	// Config is the settings the owner wrote for modules, by short name, in the
 	// node's ganglion.yaml before it starts.
 	Config map[string]map[string]any `yaml:"config"`
@@ -216,6 +223,7 @@ type Facts struct {
 	Jobs            *JobFact      `yaml:"jobs"`
 	Tainted         *bool         `yaml:"tainted"`     // the chat's session holds outside content
 	Downloads       *int          `yaml:"downloads"`   // files the node fetched from the Bot API so far
+	Looks           *int          `yaml:"looks"`       // calls the node made to the scripted vision model so far
 	ModelCalls      *int          `yaml:"model_calls"` // calls the node made to a model since it started
 	Absent          []string      `yaml:"absent"`      // paths under the node's folder (workspace/…) that must not exist
 	Deleted         *int          `yaml:"deleted"`     // the person's messages the bot deleted so far
@@ -285,17 +293,24 @@ func LoadScenario(path string) (Scenario, error) {
 // Path names.
 func (s *Scenario) loadFiles() error {
 	for i, st := range s.Steps {
-		f := st.Send
-		switch {
-		case f == nil:
-		case f.Path != "":
-			b, err := os.ReadFile(filepath.Join(s.Dir, f.Path))
-			if err != nil {
-				return fmt.Errorf("step %d: %w", i+1, err)
+		if st.Send == nil {
+			continue
+		}
+		items := []*File{st.Send}
+		for j := range st.Send.Album {
+			items = append(items, &st.Send.Album[j])
+		}
+		for _, f := range items {
+			switch {
+			case f.Path != "":
+				b, err := os.ReadFile(filepath.Join(s.Dir, f.Path))
+				if err != nil {
+					return fmt.Errorf("step %d: %w", i+1, err)
+				}
+				f.Data = b
+			case f.Text != "":
+				f.Data = []byte(f.Text)
 			}
-			f.Data = b
-		case f.Text != "":
-			f.Data = []byte(f.Text)
 		}
 	}
 	return nil
@@ -359,8 +374,8 @@ func (s Scenario) checkMCP() error {
 		if st.SignIn && (s.MCP == nil || !s.MCP.OAuth) {
 			return fmt.Errorf("step %d: sign_in needs mcp with oauth", i+1)
 		}
-		if st.Facts != nil && st.Facts.ModelSaw != nil && s.Model != ModelScripted {
-			return fmt.Errorf("step %d: model_saw reads a scripted model", i+1)
+		if st.Facts != nil && (st.Facts.ModelSaw != nil || st.Facts.Looks != nil) && s.Model != ModelScripted {
+			return fmt.Errorf("step %d: model_saw and looks read a scripted model", i+1)
 		}
 	}
 	return nil
@@ -369,12 +384,15 @@ func (s Scenario) checkMCP() error {
 func (s Scenario) checkModel() error {
 	switch s.Model {
 	case "":
-		if len(s.Script) > 0 || len(s.Review) > 0 {
-			return errors.New("script and review need model: scripted")
+		if len(s.Script) > 0 || len(s.Review) > 0 || len(s.Vision) > 0 || s.VisionOff {
+			return errors.New("script, review, vision and vision_off need model: scripted")
 		}
 	case ModelScripted:
 		if len(s.Script) == 0 {
 			return errors.New("model: scripted needs a script")
+		}
+		if s.VisionOff && len(s.Vision) > 0 {
+			return errors.New("vision answers need the vision model: not vision_off")
 		}
 		for i, st := range s.Script {
 			if (st.Say == "") == (st.Tool == "") {
@@ -542,6 +560,19 @@ func (st Step) check() error {
 // content file outside the scenario's directory.
 func (f File) check() error {
 	switch {
+	case len(f.Album) > 0:
+		if f.Kind != "" || f.Name != "" || f.Type != "" || f.Size != 0 || f.Text != "" || f.Path != "" {
+			return errors.New("an album has only items and a caption")
+		}
+		for i, it := range f.Album {
+			if len(it.Album) > 0 {
+				return errors.New("an album does not hold an album")
+			}
+			if err := it.check(); err != nil {
+				return fmt.Errorf("album item %d: %w", i+1, err)
+			}
+		}
+		return nil
 	case f.Kind != KindDocument && f.Kind != KindPhoto:
 		return fmt.Errorf("file kind %q", f.Kind)
 	case f.Text != "" && f.Path != "":
@@ -555,5 +586,5 @@ func (f File) check() error {
 func (f *Facts) empty() bool {
 	return len(f.Journal) == 0 && len(f.NoJournal) == 0 && f.Questions == nil && f.MessageReplaced == "" && f.Question == nil &&
 		f.Reply == nil && f.History == nil && f.Memory == nil && f.Files == nil && f.Jobs == nil && f.Taken == nil && f.Replies == nil &&
-		f.Tainted == nil && f.Downloads == nil && f.ModelCalls == nil && len(f.Absent) == 0 && f.Deleted == nil && f.ModelSaw == nil && f.Card == nil && f.Edge == nil
+		f.Tainted == nil && f.Downloads == nil && f.Looks == nil && f.ModelCalls == nil && len(f.Absent) == 0 && f.Deleted == nil && f.ModelSaw == nil && f.Card == nil && f.Edge == nil
 }
