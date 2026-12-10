@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
+name: file-pdf-encrypted
+why: "A password-protected PDF is not opened: file.read says it is encrypted and needs a password, and the agent passes that on (R-FILE-16, ADR-0122)."
+covers:
+  - pdf/**
+  - tool/builtin/file.go
+  - agent/files.go
+  - config/web.go
+  - config/files.go
+  - files/**
+  - sandbox/**
+  - transport/telegram/fetch.go
+  - transport/telegram/files.go
+  - transport/telegram/telegramtest/files.go
+model: scripted
+script:
+  - {tool: file.read, args: '{"id":"$FILE"}'}
+  - {say: "The PDF is encrypted and needs a password, so I cannot read it."}
+steps:
+  - send: {kind: document, name: locked.pdf, type: application/pdf, file: files/encrypted.pdf, caption: "Read this PDF."}
+  - facts:
+      journal:
+        - {tool: file.read, decision: allowed, err_contains: "encrypted", count: 1}
+      reply: {contains: "encrypted"}
+      downloads: 1
+      questions: 0

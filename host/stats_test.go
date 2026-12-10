@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -40,5 +41,29 @@ func TestStatsMergesTheTempPrefixes(t *testing.T) {
 	r := s.Read(t.Context())
 	if len(r.Places) != 1 || r.RSS != 10 || r.Peak != 20 || len(r.Disks) != 2 {
 		t.Fatalf("report %+v", r)
+	}
+}
+
+// host.stats says whether a program a part of the node needs is found, and
+// what installs a missing one (ADR-0122).
+func TestStatsReportsThePrograms(t *testing.T) {
+	look := func(name string) (string, error) {
+		if name == "pdftotext" {
+			return "/usr/bin/pdftotext", nil
+		}
+		return "", errors.New("not found")
+	}
+	s := NewStats(nil, "/", WithPrograms(look, Program{Name: "pdftotext", For: "reading PDFs", Install: "poppler-utils"},
+		Program{Name: "pdftoppm", For: "looking at PDF pages", Install: "poppler-utils"}), func(s *Stats) {
+		s.machine = func() Machine { return Machine{} }
+		s.memory = func() (int64, int64, bool) { return 0, 0, false }
+		s.disk = func(p string) DiskSpace { return DiskSpace{Path: p} }
+	})
+	got := Render(s.Read(t.Context()))
+	for _, want := range []string{"Programs the node uses:", "- pdftotext (reading PDFs): /usr/bin/pdftotext",
+		"- pdftoppm (looking at PDF pages): not found; install the poppler-utils package"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("render lacks %q:\n%s", want, got)
+		}
 	}
 }

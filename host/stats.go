@@ -17,16 +17,36 @@ type Report struct {
 	RSS, Peak int64 // the node's resident and peak memory; 0 when not known
 	Disks     []DiskSpace
 	Places    []Usage
+	Programs  []Found
+}
+
+// Program is a program on the host a part of the node needs: For says what
+// for, Install what package brings it.
+type Program struct {
+	Name, For, Install string
+}
+
+// Found is whether a program is on the host: its path, "" when missing.
+type Found struct {
+	Program
+	Path string
+}
+
+// WithPrograms reports whether each program is found by look (exec.LookPath).
+func WithPrograms(look func(string) (string, error), ps ...Program) StatsOption {
+	return func(s *Stats) { s.look, s.programs = look, ps }
 }
 
 // Stats reads the report without a subprocess, so it works where commands
 // are off (R-CMD-5).
 type Stats struct {
-	places  []Place
-	disks   []string
-	machine func() Machine
-	memory  proc.MemoryFunc
-	disk    func(string) DiskSpace
+	places   []Place
+	disks    []string
+	machine  func() Machine
+	memory   proc.MemoryFunc
+	disk     func(string) DiskSpace
+	look     func(string) (string, error)
+	programs []Program
 }
 
 // StatsOption changes a Stats, for tests.
@@ -56,6 +76,10 @@ func (s *Stats) Read(context.Context) Report {
 	}
 	for _, p := range s.places {
 		r.Places = append(r.Places, Measure(p))
+	}
+	for _, p := range s.programs {
+		path, _ := s.look(p.Name)
+		r.Programs = append(r.Programs, Found{Program: p, Path: path})
 	}
 	return mergeTemp(r)
 }
@@ -113,6 +137,16 @@ func Render(r Report) string {
 			fmt.Fprintf(&b, ", cleaned after %s", u.Place.MaxAge)
 		}
 		b.WriteString("\n")
+	}
+	if len(r.Programs) > 0 {
+		b.WriteString("Programs the node uses:\n")
+	}
+	for _, p := range r.Programs {
+		if p.Path == "" {
+			fmt.Fprintf(&b, "- %s (%s): not found; install the %s package\n", p.Name, p.For, p.Install)
+			continue
+		}
+		fmt.Fprintf(&b, "- %s (%s): %s\n", p.Name, p.For, p.Path)
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

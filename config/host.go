@@ -3,6 +3,7 @@ package config
 import (
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/igorrius/ganglion/internal/redact"
 	bgjobs "github.com/igorrius/ganglion/jobs"
 	"github.com/igorrius/ganglion/language"
+	"github.com/igorrius/ganglion/pdf"
 	"github.com/igorrius/ganglion/plan"
 	"github.com/igorrius/ganglion/queue/sqlqueue"
 	"github.com/igorrius/ganglion/sandbox"
@@ -101,7 +103,9 @@ func Janitor() do.Provider[*host.Janitor] {
 func Stats() do.Provider[*host.Stats] {
 	return func(i do.Injector) (*host.Stats, error) {
 		b := do.MustInvoke[Bootstrap](i)
-		return host.NewStats(do.MustInvoke[[]host.Place](i), filepath.Dir(b.DB)), nil
+		return host.NewStats(do.MustInvoke[[]host.Place](i), filepath.Dir(b.DB), host.WithPrograms(exec.LookPath,
+			host.Program{Name: pdf.TextProgram, For: "reading PDFs", Install: pdf.Package},
+			host.Program{Name: pdf.RenderProgram, For: "looking at PDF pages", Install: pdf.Package})), nil
 	}
 }
 

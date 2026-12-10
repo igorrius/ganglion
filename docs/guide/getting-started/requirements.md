@@ -19,6 +19,7 @@
 
 - Go 1.27.
 - Rust (stable) with the `wasm32-wasip1` target, and a C linker (`build-essential` on Debian). The node needs Rust at run time to build modules. Without it the node works but offers no module builds.
+- `poppler-utils` (`pdftotext` and `pdftoppm`) to let the agent read PDFs you send. Without it the agent says it cannot read them.
 - Make sure no `~/.cargo/config.toml` exists for the node's user. The module builder refuses to build when it finds one.
 
 ```sh
@@ -27,4 +28,4 @@ rustup target add wasm32-wasip1
 
 ## Container option
 
-Docker (or a compatible runtime) is enough. The image carries the node, Rust and the `claude` CLI, so you need none of the source-build tools. See [Install](install.md).
+Docker (or a compatible runtime) is enough. The image carries the node, Rust, `poppler-utils` and the `claude` CLI, so you need none of the source-build tools. See [Install](install.md).

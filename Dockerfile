@@ -20,8 +20,9 @@ RUN CGO_ENABLED=0 go build -trimpath \
     -o /out/ganglion .
 
 FROM debian:stable-slim
+# poppler-utils: pdftotext and pdftoppm read sent PDFs in the sandbox (ADR-0122).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git ca-certificates curl build-essential \
+ && apt-get install -y --no-install-recommends git ca-certificates curl build-essential poppler-utils \
  && rm -rf /var/lib/apt/lists/*
 
 # Rust lives in /opt/rust: readable by all, writable by root only, so a build

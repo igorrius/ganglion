@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
+name: file-pdf-cyrillic
+why: A PDF in Cyrillic is read as UTF-8 text, not as mojibake (R-FILE-16, ADR-0122).
+covers:
+  - pdf/**
+  - tool/builtin/file.go
+  - agent/files.go
+  - config/web.go
+  - config/files.go
+  - files/**
+  - sandbox/**
+  - transport/telegram/fetch.go
+  - transport/telegram/files.go
+  - transport/telegram/telegramtest/files.go
+model: scripted
+script:
+  - {tool: file.read, args: '{"id":"$FILE"}'}
+  - {say: "Итого к оплате: 8 900 грн (маркер 5520)."}
+steps:
+  - send: {kind: document, name: schet.pdf, type: application/pdf, file: files/cyrillic.pdf, caption: "Сколько к оплате по счёту?"}
+  - facts:
+      journal:
+        - {tool: file.read, decision: allowed, result_contains: "8 900 грн (маркер 5520)", count: 1}
+      reply: {contains: "маркер 5520"}
+      tainted: true
+      downloads: 1
+      questions: 0

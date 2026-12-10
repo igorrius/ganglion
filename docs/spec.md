@@ -1496,8 +1496,9 @@ decisions: [ADR-0038](adr/0038-host-commands-as-argv-with-classes-in-code.md),
   how many run at once.
 - **R-CMD-5.** `host.stats` reports, without a subprocess: memory (total,
   available, the node's RSS), load, uptime, free and used disk for `/`
-  and the data directory, and the sizes of the node's own folders. It
-  works where `host.exec` is off.
+  and the data directory, the sizes of the node's own folders, and
+  whether the programs a part of the node needs are found (`pdftotext`,
+  `pdftoppm`, R-FILE-19). It works where `host.exec` is off.
 - **R-CMD-6.** Every table entry carries a fixed consequence line in
   plain words, in English, Russian and Ukrainian, shown wherever a press
   is asked for; the model's own reason is shown apart and marked as the
@@ -1983,11 +1984,11 @@ Markdown file (owner, 2026-12-04,
 [design note](design/files-sent-to-the-agent-design.md)), and looks at a
 picture through a vision model (owner, 2026-12-10,
 [ADR-0120](adr/0120-a-picture-is-read-by-a-vision-model-through-a-tool-not-put-into-the-chat-history.md)),
-and hands a sent file to a program on the host
-([ADR-0121](adr/0121-a-host-command-takes-a-sent-file-by-its-id-as-a-read-only-copy.md)).
-PDFs
-([ADR-0122](adr/0122-read-a-sent-pdf-with-pdftotext-in-the-sandbox-and-look-at-a-scanned-page.md))
-are the next slice on the same store.
+hands a sent file to a program on the host
+([ADR-0121](adr/0121-a-host-command-takes-a-sent-file-by-its-id-as-a-read-only-copy.md)),
+and reads a PDF with poppler in the sandbox, looking at a scanned page
+through the vision model
+([ADR-0122](adr/0122-read-a-sent-pdf-with-pdftotext-in-the-sandbox-and-look-at-a-scanned-page.md)).
 
 - **R-FILE-1.** A sent file is recorded with its message: the
   conversation, the sender, the channel's own reference and the
@@ -2071,6 +2072,26 @@ are the next slice on the same store.
   each file it names as `file:<id>` = `<name>`, the name escaped. A plan
   or a grant that lists a command with `file:<id>` approves that file
   only: another id is another command (R-CMD-7, R-POL-8).
+- **R-FILE-16.** `file.read` reads a PDF's text: a file whose first
+  kilobyte holds `%PDF-` is lent (R-FILE-12, R-FILE-14) and the node runs
+  the fixed argv `pdftotext -enc UTF-8 -layout <copy> -` in the sandbox,
+  30 s at most, output cut at 4 MB. The text is paged as R-FILE-3 says,
+  pages split by form feeds, extracted again on each read and never kept
+  on disk. It is outside content and taints the session (R-FILE-5),
+  hidden text included.
+- **R-FILE-17.** A PDF without a text layer (a scan) gets a fixed answer
+  that points to `file.look` with a page; one that needs a password gets a
+  fixed answer and is never opened further; a damaged one, one past the
+  time limit, or a node without the sandbox gets a fixed answer too.
+- **R-FILE-18.** `file.look` takes `page` (from 1, 1 by default) for a
+  PDF: the node renders that page alone with
+  `pdftoppm -r 100 -f <n> -l <n> -png <copy>` in the sandbox, 30 s at
+  most, the PNG capped at 32 MB, and it goes through R-FILE-8's checks and
+  R-FILE-7's vision call. `page` on anything but a PDF is refused.
+- **R-FILE-19.** The node's image installs `poppler-utils`. On a host
+  without `pdftotext` or `pdftoppm` the answer is a fixed text that names
+  the package to install, and `host.stats` says whether each program is
+  found (R-CMD-5).
 
 <a id="8-first-reflex-deye-p1"></a>
 

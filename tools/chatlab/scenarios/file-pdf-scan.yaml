@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
+name: file-pdf-scan
+why: A scanned PDF has no text layer, so file.read says so and points to file.look; file.look with a page renders that page and sends it through the vision model (R-FILE-17, R-FILE-18, ADR-0122).
+covers:
+  - pdf/**
+  - tool/builtin/file.go
+  - agent/files.go
+  - config/web.go
+  - config/files.go
+  - files/**
+  - sandbox/**
+  - transport/telegram/fetch.go
+  - transport/telegram/files.go
+  - transport/telegram/telegramtest/files.go
+  - vision/**
+  - tool/builtin/file_look.go
+model: scripted
+vision:
+  - "The page reads SCANNED READING 7781."
+script:
+  - {tool: file.read, args: '{"id":"$FILE"}'}
+  - {tool: file.look, args: '{"id":"$FILE","question":"What does the page say?","page":1}'}
+  - {say: "The scan reads SCANNED READING 7781."}
+steps:
+  - send: {kind: document, name: scan.pdf, type: application/pdf, file: files/scan.pdf, caption: "What does this scan say?"}
+  - facts:
+      journal:
+        - {tool: file.read, decision: allowed, err_contains: "no text layer", count: 1}
+        - {tool: file.look, decision: allowed, result_contains: "7781", count: 1}
+      reply: {contains: "7781"}
+      looks: 1
+      tainted: true
+      downloads: 1
+      questions: 0

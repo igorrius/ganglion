@@ -11,9 +11,11 @@ import (
 	"github.com/igorrius/ganglion/modstore"
 	"github.com/igorrius/ganglion/modstore/release"
 	"github.com/igorrius/ganglion/modules/html2md"
+	"github.com/igorrius/ganglion/pdf"
 	"github.com/igorrius/ganglion/provider"
 	"github.com/igorrius/ganglion/router"
 	"github.com/igorrius/ganglion/runner"
+	"github.com/igorrius/ganglion/sandbox"
 	"github.com/igorrius/ganglion/settings"
 	"github.com/igorrius/ganglion/tool"
 	"github.com/igorrius/ganglion/tool/builtin"
@@ -102,9 +104,10 @@ type Reading struct {
 func Read() do.Provider[Reading] {
 	return func(i do.Injector) (Reading, error) {
 		b := do.MustInvoke[Bootstrap](i)
-		tools := []tool.Handler{builtin.NewWebFetch(do.MustInvoke[*web.Fetcher](i)), builtin.NewFileRead(do.MustInvoke[*files.Store](i))}
+		store, pdfs := do.MustInvoke[*files.Store](i), do.MustInvoke[*pdf.Reader](i)
+		tools := []tool.Handler{builtin.NewWebFetch(do.MustInvoke[*web.Fetcher](i)), builtin.NewFileRead(store, builtin.WithPDFText(pdfs))}
 		if visionOn(b) {
-			tools = append(tools, builtin.NewFileLook(do.MustInvoke[*files.Store](i), do.MustInvoke[*vision.Looker](i)))
+			tools = append(tools, builtin.NewFileLook(store, do.MustInvoke[*vision.Looker](i), builtin.WithPDFPages(pdfs)))
 		}
 		if b.Agent.SearchOff {
 			return Reading{Tools: tools}, nil
@@ -126,5 +129,13 @@ func Looker() do.Provider[*vision.Looker] {
 	return func(i do.Injector) (*vision.Looker, error) {
 		return vision.New(do.MustInvoke[router.Router](i), do.MustInvoke[map[string]provider.Provider](i),
 			vision.WithLogger(do.MustInvoke[*slog.Logger](i))), nil
+	}
+}
+
+// PDFs provides the reading of sent PDFs with poppler, on lent copies, in
+// the command sandbox (ADR-0122).
+func PDFs() do.Provider[*pdf.Reader] {
+	return func(i do.Injector) (*pdf.Reader, error) {
+		return pdf.New(do.MustInvoke[*files.Lender](i), do.MustInvoke[*sandbox.Sandbox](i)), nil
 	}
 }
