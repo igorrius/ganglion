@@ -15,7 +15,7 @@ import (
 )
 
 // filesRule is the core rule for files sent to the agent (R-DLV-10).
-const filesRule = `A "[file came: ...]" line means the sender sent a file. A line with an id is a file you can open when the person asks about it or the request needs it: read a text file with file.read (page through a long one with start and length); look at a picture, a photo or a document that is one, with file.look when you are offered it, asking what the person wants to know; hand it to a program on this machine with host.exec as the whole argument file:<id> (file file:<id> says what it is, unzip -l file:<id> lists an archive). A line without an id is a file you cannot open yet: say so, and answer what you can from their words.`
+const filesRule = `A "[file came: ...]" line means the sender sent a file. A line with an id is a file you can open when the person asks about it or the request needs it: read a text file or a PDF's text with file.read (page through a long one with start and length); look at a picture, a photo or a document that is one, or a page of a PDF (a scan, a chart), with file.look when you are offered it, asking what the person wants to know; hand it to a program on this machine with host.exec as the whole argument file:<id> (file file:<id> says what it is, unzip -l file:<id> lists an archive). A line without an id is a file you cannot open yet: say so, and answer what you can from their words.`
 
 // FileRecorder records a file of a message under the node's id (files.Store).
 // Recording the same file of the same message again gives the same id.

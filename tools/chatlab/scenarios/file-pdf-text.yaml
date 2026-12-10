@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
+name: file-pdf-text
+why: A PDF with a text layer is read through file.read as paged text from one download, page breaks included, and its text is outside content (R-FILE-16, ADR-0122).
+covers:
+  - pdf/**
+  - tool/builtin/file.go
+  - agent/files.go
+  - config/web.go
+  - config/files.go
+  - files/**
+  - sandbox/**
+  - transport/telegram/fetch.go
+  - transport/telegram/files.go
+  - transport/telegram/telegramtest/files.go
+model: scripted
+script:
+  - {tool: file.read, args: '{"id":"$FILE"}'}
+  - {say: "The invoice total is 1,234.50 EUR (marker 4471)."}
+steps:
+  - send: {kind: document, name: invoice.pdf, type: application/pdf, file: files/text.pdf, caption: "What is the total on this invoice?"}
+  - facts:
+      journal:
+        - {tool: file.read, decision: allowed, count: 1}
+        - {tool: file.read, decision: allowed, result_contains: "marker 4471", count: 1}
+        - {tool: file.read, decision: allowed, result_contains: "Page two", count: 1}
+      reply: {contains: "marker 4471"}
+      tainted: true
+      downloads: 1
+      questions: 0
