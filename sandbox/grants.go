@@ -12,12 +12,15 @@ import (
 // A List grant is a folder split around a denied path: it and every folder
 // beneath may be listed, and nothing else (Landlock's READ_DIR, ADR-0057).
 // A Write grant is where a confined command may write (Confined, ADR-0064);
-// for any other command every grant but a List grant writes.
+// for any other command every grant but a List or a Read grant writes. A
+// Read grant only reads, whatever the command: a sent file the node lends
+// a command inside a denied folder (Reading, ADR-0121).
 type Grant struct {
 	Path  string
 	Dir   bool
 	List  bool
 	Write bool
+	Read  bool
 }
 
 // Lister lists a folder's entries without following symlinks (os.ReadDir).

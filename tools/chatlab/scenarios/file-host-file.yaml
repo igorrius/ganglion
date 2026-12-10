@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
+name: file-host-file
+why: A command with a sent file as `file:<id>` runs on a read-only copy of the file, and a read class command (file) needs no press even though the argument names a file; what it prints is outside content (ADR-0121).
+covers:
+  - files/lend.go
+  - tool/builtin/host_files.go
+  - tool/builtin/host.go
+  - host/runner.go
+  - host/places.go
+  - sandbox/**
+  - config/host.go
+  - config/files.go
+model: scripted
+script:
+  - {tool: host.exec, args: '{"argv":["file","file:$FILE"],"reason":"what kind of file this is"}'}
+  - {say: "The sent file is a Zip archive (marker 6631)."}
+steps:
+  - send: {kind: document, name: photos.zip, type: application/zip, file: files/photos.zip, caption: "What kind of file is this?"}
+  - facts:
+      journal:
+        - {tool: host.exec, decision: allowed, count: 1}
+        - {tool: host.exec, decision: allowed, result_contains: "Zip archive", count: 1}
+      reply: {contains: "marker 6631"}
+      tainted: true
+      downloads: 1
+      questions: 0

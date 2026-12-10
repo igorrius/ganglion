@@ -25,9 +25,12 @@ import (
 var migrations embed.FS
 
 // Starter makes a command confined by the sandbox (sandbox.Sandbox); it
-// fails when the sandbox is off, and the command does not run.
+// fails when the sandbox is off, and the command does not run. Reading is
+// Command that may also read beneath the folders of read: a sent file lent
+// to the command (ADR-0121).
 type Starter interface {
-	Command(ctx context.Context, argv []string, dir string, env ...string) (*exec.Cmd, error)
+	CommandStarter
+	Reading(ctx context.Context, read, argv []string, dir string, env ...string) (*exec.Cmd, error)
 }
 
 // Jobs shows a background command to the person (jobs.Registry): its card
@@ -88,6 +91,20 @@ type Request struct {
 	Argv                       []string
 	Dir                        string
 	Timeout                    time.Duration // 0 is Limits.Max
+	// Read are folders the command may also read, inside denied paths:
+	// the folders of the sent files lent to it (ADR-0121).
+	Read []string
+	// Release is called once the command no longer needs what it was lent:
+	// when it ends, in the background too, or at once when it does not run
+	// (a key seen before, a refused start). nil releases nothing.
+	Release func()
+}
+
+// release calls the request's Release, if it has one.
+func (q Request) release() {
+	if q.Release != nil {
+		q.Release()
+	}
 }
 
 // JobState is where a command stands.
@@ -260,19 +277,23 @@ func (r *Runner) enter() bool {
 func (r *Runner) Exec(ctx context.Context, q Request) (Answer, error) {
 	base, err := r.context(ctx)
 	if err != nil {
+		q.release()
 		return Answer{}, err
 	}
 	if !r.enter() {
+		q.release()
 		return Answer{}, errStopping
 	}
 	j, fresh, err := r.begin(ctx, q)
 	if err != nil || !fresh {
+		q.release()
 		r.cmds.Done()
 		return r.seen(ctx, j, err)
 	}
 	ended := make(chan Job, 1)
 	go func() {
 		defer r.cmds.Done()
+		defer q.release()
 		r.execute(base, q, ended)
 	}()
 	select {
@@ -418,7 +439,7 @@ func (r *Runner) runOne(base context.Context, q Request) (string, outcome) {
 	}
 	ctx, cancel := context.WithTimeout(base, limit)
 	defer cancel()
-	cmd, err := r.start.Command(ctx, q.Argv, q.Dir)
+	cmd, err := r.start.Reading(ctx, q.Read, q.Argv, q.Dir)
 	if err != nil {
 		return "not run: " + r.hide(err.Error()), outcomeNotRun
 	}

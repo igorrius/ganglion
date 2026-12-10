@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
+name: file-host-unzip-list
+why: A change class command on a sent file (unzip) still waits for the owner's press, the press shows `file:<id>` with the file's name, and after the press the command lists the archive from its read-only copy (ADR-0121).
+covers:
+  - files/lend.go
+  - tool/builtin/host_files.go
+  - tool/builtin/host.go
+  - host/runner.go
+  - host/places.go
+  - sandbox/**
+  - policy/**
+  - config/host.go
+  - config/files.go
+model: scripted
+script:
+  - {tool: host.exec, args: '{"argv":["unzip","-l","file:$FILE"],"reason":"list what the archive holds"}'}
+  - {say: "The command waits for your press."}
+  - {say: "The archive holds a.txt and b/c.txt (marker 6632)."}
+steps:
+  - send: {kind: document, name: photos.zip, type: application/zip, file: files/photos.zip, caption: "What is inside this archive?"}
+  - facts:
+      questions: 1
+      question: {contains: " = photos.zip"}
+      journal:
+        - {tool: host.exec, decision: confirm, count: 1}
+        - {tool: host.exec, decision: allowed, count: 0}
+  - press: Approve
+  - facts:
+      questions: 0
+      journal:
+        - {tool: host.exec, decision: approved, result_contains: "b/c.txt", count: 1}
+      reply: {contains: "marker 6632"}
+      tainted: true
+      downloads: 1

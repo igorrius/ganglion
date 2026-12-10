@@ -18,6 +18,14 @@ import (
 type shell struct {
 	mu    sync.Mutex
 	calls int
+	read  [][]string // what each command was granted to read
+}
+
+func (s *shell) Reading(ctx context.Context, read, argv []string, dir string, env ...string) (*exec.Cmd, error) {
+	s.mu.Lock()
+	s.read = append(s.read, read)
+	s.mu.Unlock()
+	return s.Command(ctx, argv, dir, env...)
 }
 
 func (s *shell) Command(ctx context.Context, argv []string, dir string, _ ...string) (*exec.Cmd, error) {

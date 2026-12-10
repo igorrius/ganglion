@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/igorrius/ganglion/cells"
+	"github.com/igorrius/ganglion/files"
 	"github.com/igorrius/ganglion/host"
 	"github.com/igorrius/ganglion/internal/redact"
 	bgjobs "github.com/igorrius/ganglion/jobs"
@@ -24,7 +25,7 @@ import (
 const leftoverAge = 24 * time.Hour
 
 // tempPrefixes are the names the node gives its temporary folders.
-var tempPrefixes = []string{filesTempPrefix, "ganglion-claude-", "ganglion-mcp-", "ganglion-skill-", "ganglion-sandbox-", "ganglion-build-"}
+var tempPrefixes = []string{filesTempPrefix, lendTempPrefix, "ganglion-claude-", "ganglion-mcp-", "ganglion-skill-", "ganglion-sandbox-", "ganglion-build-"}
 
 // Places provides the node's places on disk, the one list host.stats and the
 // janitor read. A list with an aged place that would empty a shared folder
@@ -41,13 +42,11 @@ func Places() do.Provider[[]host.Place] {
 		if releases, ok := update.DirFor(b.DB); ok {
 			ps = append(ps, host.Place{Name: host.PlaceReleases, Path: releases})
 		}
-		if b.DB != "" && b.DB != memoryDB {
-			dir, err := filesDir(b)
-			if err != nil {
-				return nil, err
-			}
-			ps = append(ps, host.Place{Name: host.PlaceFiles, Path: dir, MaxAge: time.Duration(b.Settings.Files.Keep)})
+		received, err := fileHolds(b)
+		if err != nil {
+			return nil, err
 		}
+		ps = append(ps, received...)
 		if b.LogDir != "" {
 			ps = append(ps, host.Place{Name: host.PlaceLogs, Path: b.LogDir})
 		}
@@ -70,6 +69,25 @@ func Places() do.Provider[[]host.Place] {
 		}
 		return ps, nil
 	}
+}
+
+// fileHolds are the places of received files: their bytes, aged by
+// files.keep, and the folder they are lent to commands in, emptied at
+// start (ADR-0119, ADR-0121). A node with no database file keeps them in
+// temporary folders, swept as leftovers.
+func fileHolds(b Bootstrap) ([]host.Place, error) {
+	if b.DB == "" || b.DB == memoryDB {
+		return nil, nil
+	}
+	dir, err := filesDir(b)
+	if err != nil {
+		return nil, err
+	}
+	lend, err := lendDir(b)
+	if err != nil {
+		return nil, err
+	}
+	return []host.Place{{Name: host.PlaceFiles, Path: dir, MaxAge: time.Duration(b.Settings.Files.Keep)}, {Name: host.PlaceLent, Path: lend}}, nil
 }
 
 // Janitor provides the cleanup of the node's places.
@@ -172,6 +190,7 @@ func HostExec() do.Provider[*builtin.HostExec] {
 	return func(i do.Injector) (*builtin.HostExec, error) {
 		s := do.MustInvoke[*sandbox.Sandbox](i)
 		return builtin.NewHostExec(do.MustInvoke[*host.Runner](i), host.NewIgnored(s), commandGate{sandboxGate{s}, do.MustInvoke[*host.Switch](i)}, commandHome(),
-			builtin.WithPlanTicks(do.MustInvoke[*plan.Store](i), do.MustInvoke[*slog.Logger](i))), nil
+			builtin.WithPlanTicks(do.MustInvoke[*plan.Store](i), do.MustInvoke[*slog.Logger](i)),
+			builtin.WithLending(do.MustInvoke[*files.Lender](i), do.MustInvoke[*files.Store](i), do.MustInvoke[*slog.Logger](i))), nil
 	}
 }

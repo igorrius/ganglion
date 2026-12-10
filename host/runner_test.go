@@ -436,6 +436,10 @@ var errSandboxOff = errors.New("sandbox: off")
 // offStarter is a sandbox that is off.
 type offStarter struct{}
 
+func (o offStarter) Reading(ctx context.Context, _, argv []string, dir string, env ...string) (*exec.Cmd, error) {
+	return o.Command(ctx, argv, dir, env...)
+}
+
 func (offStarter) Command(context.Context, []string, string, ...string) (*exec.Cmd, error) {
 	return nil, errSandboxOff
 }
@@ -648,5 +652,69 @@ func TestJobOKIsExitZeroOnly(t *testing.T) {
 	}
 	if (Job{State: JobRunning}).OK() || (Job{State: JobInterrupted, Text: okHead}).OK() {
 		t.Error("a running or interrupted job reads OK")
+	}
+}
+
+// releases counts Release calls of requests, safe across goroutines.
+type releases struct {
+	mu sync.Mutex
+	n  int
+	at chan struct{}
+}
+
+func newReleases() *releases { return &releases{at: make(chan struct{}, 8)} }
+
+func (r *releases) release() {
+	r.mu.Lock()
+	r.n++
+	r.mu.Unlock()
+	r.at <- struct{}{}
+}
+
+func (r *releases) count() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.n
+}
+
+// A lent file's folder is granted to its command for reading and released
+// once: when a quick command ends, and at once for a key seen before, which
+// does not run again (ADR-0121).
+func TestALentFolderIsGrantedAndReleasedOnce(t *testing.T) {
+	sh, rel := &shell{}, newReleases()
+	r := newRunner(t, sh, &inbox{}, newGate())
+	q := req("t:lend", "echo", "x")
+	q.Read, q.Release = []string{"/data/lend/abc"}, rel.release
+	for range 2 {
+		if a, err := r.Exec(t.Context(), q); err != nil || !a.Done {
+			t.Fatalf("answer = %+v, %v", a, err)
+		}
+		<-rel.at
+	}
+	if rel.count() != 2 || sh.started() != 1 || len(sh.read) != 1 || sh.read[0][0] != "/data/lend/abc" {
+		t.Fatalf("releases %d, started %d, read %v", rel.count(), sh.started(), sh.read)
+	}
+}
+
+// A command that goes on in the background keeps its lent file until it
+// ends there.
+func TestABackgroundCommandKeepsItsLentFileUntilItEnds(t *testing.T) {
+	box, g, rel := &inbox{}, newGate(), newReleases()
+	r := newRunner(t, &shell{}, box, g)
+	opened := openWait(g)
+	q := req("t:bg-lend", "sleep", "0.3;", "echo", "late")
+	q.Release = rel.release
+	a, err := r.Exec(t.Context(), q)
+	<-opened
+	if err != nil || a.Done {
+		t.Fatalf("answer = %+v, %v", a, err)
+	}
+	if rel.count() != 0 {
+		t.Fatal("released while the command still runs")
+	}
+	drive(t, g, box, 1)
+	<-rel.at
+	if rel.count() != 1 {
+		t.Fatalf("releases = %d", rel.count())
 	}
 }

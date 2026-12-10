@@ -198,6 +198,24 @@ func (s *Sandbox) Command(ctx context.Context, argv []string, dir string, env ..
 	return command(ctx, s.self, sp)
 }
 
+// Reading is Command that may also read beneath each folder of read, even
+// inside a denied path, and never write there: the folder the node lends a
+// sent file in (ADR-0121). The folders are resolved to their real paths.
+func (s *Sandbox) Reading(ctx context.Context, read, argv []string, dir string, env ...string) (*exec.Cmd, error) {
+	sp, _, err := s.spec(argv, dir, env)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range read {
+		resolved, err := filepath.EvalSymlinks(r)
+		if err != nil {
+			return nil, fmt.Errorf("sandbox: %w", err)
+		}
+		sp.Grants = append(sp.Grants, Grant{Path: resolved, Dir: true, Read: true})
+	}
+	return command(ctx, s.self, sp)
+}
+
 // ErrCannotConfine is Confined on a kernel whose Landlock cannot keep a
 // command's writes to its folders: below ABI 3 truncating a file is not
 // governed. The command does not run (fail closed, ADR-0064).

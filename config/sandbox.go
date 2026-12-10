@@ -38,6 +38,7 @@ func Sandbox() do.Provider[*sandbox.Sandbox] {
 		releases, _ := update.DirFor(b.DB)
 		node := sandbox.NodeFiles{BackupWork: backupWork(b.DB), BackupResult: backupResult(b.DB), BackupRequest: backupRequest(b.DB), BusImport: busImport(b.DB), BusStore: b.BusDir, Binary: binary, DB: b.DB, Settings: settingsFile(b), LogDir: b.LogDir, ModulesDir: b.ModulesDir, ClaudeDir: b.ClaudeDir,
 			Workspace: b.Agent.Workspace, Languages: b.Languages, MasterKey: b.MasterKey, Releases: releases}
+		node.Files, node.Lend = beside(b.DB, "files"), beside(b.DB, "lend")
 		environ := os.Environ()
 		p := sandbox.Policy{
 			Deny:      func() []string { return sandbox.DenyList(home, cwd, node, environ, b.SandboxDeny) },
@@ -114,4 +115,14 @@ func roots(home string) []string {
 		return nil
 	}
 	return []string{home}
+}
+
+// beside is the folder name beside the database, as the store and the lend
+// folder are; "" for a node with no database file, whose folders are
+// temporary ones of their own.
+func beside(db, name string) string {
+	if db == "" || db == memoryDB {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(db), name)
 }

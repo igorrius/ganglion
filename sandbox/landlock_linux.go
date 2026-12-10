@@ -107,14 +107,15 @@ func addRule(ruleset int, g Grant, handled uint64, confine bool) error {
 }
 
 // access is what g grants of handled: listing alone for a List grant
-// (ADR-0057), a file's rights for a file, all of them for a folder; for a
-// confined command, reading alone where g is not a Write grant (ADR-0064).
+// (ADR-0057), a file's rights for a file, all of them for a folder; reading
+// alone for a Read grant (ADR-0121), and for a confined command where g is
+// not a Write grant (ADR-0064).
 func access(g Grant, handled uint64, confine bool) uint64 {
 	r := handled
 	switch {
 	case g.List:
 		return handled & unix.LANDLOCK_ACCESS_FS_READ_DIR
-	case confine && !g.Write:
+	case g.Read, confine && !g.Write:
 		r &= readRights
 	}
 	if !g.Dir {

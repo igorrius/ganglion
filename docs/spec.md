@@ -1517,6 +1517,10 @@ decisions: [ADR-0038](adr/0038-host-commands-as-argv-with-classes-in-code.md),
 - **R-CMD-8.** The node accounts for everything it creates on disk (what,
   size, age) and cleans it by age or size; `host.stats` reports it. The
   claude CLI work directory is the first case.
+- **R-CMD-9.** A command may name a file sent in its conversation as the
+  whole argument `file:<id>`; it gets a read-only copy for the time it
+  runs (7.18, R-FILE-12..15,
+  [ADR-0121](adr/0121-a-host-command-takes-a-sent-file-by-its-id-as-a-read-only-copy.md)).
 
 ### 7.13. The language of fixed texts
 
@@ -1978,12 +1982,12 @@ Markdown file (owner, 2026-12-04,
 [ADR-0119](adr/0119-fetch-a-sent-file-when-the-agent-opens-it-and-keep-it-in-a-store-with-a-ttl.md),
 [design note](design/files-sent-to-the-agent-design.md)), and looks at a
 picture through a vision model (owner, 2026-12-10,
-[ADR-0120](adr/0120-a-picture-is-read-by-a-vision-model-through-a-tool-not-put-into-the-chat-history.md)).
-Files handed to host commands
-([ADR-0121](adr/0121-a-host-command-takes-a-sent-file-by-its-id-as-a-read-only-copy.md))
-and PDFs
+[ADR-0120](adr/0120-a-picture-is-read-by-a-vision-model-through-a-tool-not-put-into-the-chat-history.md)),
+and hands a sent file to a program on the host
+([ADR-0121](adr/0121-a-host-command-takes-a-sent-file-by-its-id-as-a-read-only-copy.md)).
+PDFs
 ([ADR-0122](adr/0122-read-a-sent-pdf-with-pdftotext-in-the-sandbox-and-look-at-a-scanned-page.md))
-are the next slices on the same store, in that order.
+are the next slice on the same store.
 
 - **R-FILE-1.** A sent file is recorded with its message: the
   conversation, the sender, the channel's own reference and the
@@ -2040,6 +2044,33 @@ are the next slices on the same store, in that order.
   to two seconds from the message's time, then takes the album's messages
   behind it (R-LIVE-1), so their files and captions are answered at once
   and every update is still confirmed only once stored (R-DLV-2).
+- **R-FILE-12.** `host.exec` takes a sent file as the whole argument
+  `file:<id>` (R-CMD-9). The class of the command is decided from its
+  argv as written, so the token never changes it: `file file:<id>` runs
+  as `file x` does, `unzip file:<id>` waits for a press as `unzip x`
+  does. Only once the command may run is the file fetched (R-FILE-1) and
+  lent: copied into a fresh folder of its own under `lend/` in the data
+  directory, outside the store, read-only, and the copy's path replaces
+  the token. Only a file of the turn's conversation is lent, as in
+  `file.read`; one that cannot be lent gets a fixed answer and nothing
+  runs.
+- **R-FILE-13.** The copy's name is the sender's name cleaned: ASCII
+  letters, digits, `.`, `-` and `_`, any other run one `_`, at most 100
+  bytes with the extension kept, never starting with `-` or `.`, no
+  folder. A name whose stem cleans to nothing becomes `file` with its
+  extension, or with one from the type detected in the bytes.
+- **R-FILE-14.** The command reads the lent folder and nothing else of
+  the data directory: the store and the lend folder are denied as every
+  node file is (R-CMD-3), and the command gets a read-only grant on its
+  own folder alone. The folder is removed when the command ends, in the
+  background too (R-CMD-4), or at once when it does not run. The lend
+  folder is a place of R-CMD-8, emptied at start. The node's own runs on a
+  file (`pdftotext`, ADR-0122) lend the same way, with an argv the node
+  chooses.
+- **R-FILE-15.** The press, a plan and a task's grant show a command with
+  each file it names as `file:<id>` = `<name>`, the name escaped. A plan
+  or a grant that lists a command with `file:<id>` approves that file
+  only: another id is another command (R-CMD-7, R-POL-8).
 
 <a id="8-first-reflex-deye-p1"></a>
 

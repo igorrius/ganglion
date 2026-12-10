@@ -369,17 +369,18 @@ func (s Scheduling) summary(ctx context.Context, sp texts.Speaker, j schedule.Jo
 	out := sp.Text(texts.SchedSummaryTask, texts.Vars{varText: shownText(sp, j), varTiming: s.timing(sp, j),
 		"tools": orNone(sp, j.Grant.Tools), "hosts": orNone(sp, j.Grant.Hosts), varTarget: replyTarget(sp, j.Grant.ReplyTo, here)})
 	if len(j.Grant.Commands) > 0 {
-		out += "\n" + sp.Text(texts.SchedSummaryCommands, texts.Vars{"commands": s.commandLines(ctx, sp, j.Grant.Commands)})
+		out += "\n" + sp.Text(texts.SchedSummaryCommands, texts.Vars{"commands": s.commandLines(ctx, sp, here, j.Grant.Commands)})
 	}
 	return out
 }
 
 // commandLines lists a grant's commands, one per line, each with the fixed
-// line of its class, worded as host.exec's own question words it.
-func (s Scheduling) commandLines(ctx context.Context, sp texts.Speaker, cmds []tool.Command) string {
+// line of its class, worded as host.exec's own question words it; a sent
+// file of conv shows with its name.
+func (s Scheduling) commandLines(ctx context.Context, sp texts.Speaker, conv string, cmds []tool.Command) string {
 	lines := make([]string, len(cmds))
 	for i, cmd := range cmds {
-		v := s.Commands.questionVars(ctx, sp, cmd, "")
+		v := s.Commands.questionVars(ctx, sp, conv, cmd, "")
 		lines[i] = "- " + v["command"] + " — " + v["line"]
 	}
 	return strings.Join(lines, "\n")
