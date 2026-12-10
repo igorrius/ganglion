@@ -23,6 +23,8 @@ The agent can run commands as the node's user, with no shell, inside a sandbox. 
 | Needs a press | `cat`, `grep`, `rm`, `kill`, `docker rm`, any unknown program, `bash -c` | A card shows what it will do in plain words, with the agent's reason marked as the agent's own words. You press Approve or Deny. |
 | Forbidden | `sudo`, `su`, `docker run`, `docker exec`, `crontab`, `systemctl --user start` | Never runs. |
 
+A command can work on a file you sent in the chat: ask "what is in this archive?" or "what kind of file is this?" and the agent runs, for example, `file` or `unzip -l` on it. The command gets a read-only copy of your file under its name (cleaned of anything that could act as an option or a path), in a folder of its own that is removed when the command ends. It can read nothing else of the node's data. The class does not change because of the file: `file` runs by itself, while `unzip -l` or unpacking needs your press, and the card shows the file's name next to the command, for example `unzip -l file:f3k9x2m` (`file:f3k9x2m` = `photos.zip`). Only files from the same chat can be used. The programs must already be installed on the machine; the agent says so when one is missing.
+
 For several steps, the agent posts a plan, and one **Run** button approves exactly the listed commands. Each step with a command gets ✅ when the command succeeds and ❌ when it fails. Long commands continue in the background with a live card.
 
 The sandbox keeps the command away from the node's own data, secret files, `.env` files and a list of common secret stores. Add more with `sandbox.deny`. It cannot stop `kill` from reaching your other processes.

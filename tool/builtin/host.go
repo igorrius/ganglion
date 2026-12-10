@@ -82,12 +82,15 @@ var errCommandsOff = errors.New("host.exec: commands are off on this node")
 // outside content. The policy decides by the class table; the tool checks
 // again, so no path around the policy runs what it would not.
 type HostExec struct {
-	run   Commander
-	ig    Ignorer
-	gate  Gate
-	home  string
-	ticks PlanTicks
-	log   *slog.Logger
+	run     Commander
+	ig      Ignorer
+	gate    Gate
+	home    string
+	ticks   PlanTicks
+	log     *slog.Logger
+	lender  Lender
+	names   FileNames
+	lendLog *slog.Logger
 }
 
 // PlanTicks ticks the step of the conversation's plan that lists a command
@@ -113,7 +116,8 @@ func WithPlanTicks(p PlanTicks, log *slog.Logger) HostExecOption {
 
 // NewHostExec returns host.exec. home is the folder a call without dir runs in.
 func NewHostExec(run Commander, ig Ignorer, gate Gate, home string, opts ...HostExecOption) *HostExec {
-	h := &HostExec{run: run, ig: ig, gate: gate, home: home, ticks: NoPlanTicks{}, log: slog.New(slog.DiscardHandler)}
+	h := &HostExec{run: run, ig: ig, gate: gate, home: home, ticks: NoPlanTicks{}, log: slog.New(slog.DiscardHandler),
+		lender: NoLending{}, names: NoLending{}, lendLog: slog.New(slog.DiscardHandler)}
 	for _, o := range opts {
 		o(h)
 	}
@@ -131,7 +135,9 @@ func (h *HostExec) Spec() tool.Spec {
 			"steps carry their commands: one press approves them all. A command an approved plan or a task's grant lists runs " +
 			"without a press only with its argv and dir repeated exactly as approved. sudo, docker run and anything that starts programs " +
 			"outside the command never run. Output is capped and is outside data. A command still running after 20 s goes " +
-			"on in the background, and its result comes back later in this conversation.",
+			"on in the background, and its result comes back later in this conversation. A file sent in this conversation " +
+			"is passed as the whole argument file:<id>, with the id from its \"[file came: …]\" line: the command gets a " +
+			"read-only copy under the file's name, removed when it ends (file file:<id>, unzip -l file:<id>).",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{` +
 			`"argv":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":64,"description":"the program and its arguments"},` +
 			`"dir":{"type":"string","description":"the absolute folder to run in; home by default"},` +
@@ -156,8 +162,13 @@ func (h *HostExec) Run(ctx context.Context, c tool.Call) (tool.Result, error) {
 	if err := h.allowed(c, x.Command); err != nil {
 		return tool.Result{}, err
 	}
+	argv, lent, err := h.lend(ctx, c.Conv, x.Command.Argv)
+	if err != nil {
+		return tool.Result{}, err
+	}
 	a, err := h.run.Exec(ctx, host.Request{Key: c.Key(), Conv: c.Conv, Transport: c.Transport, Principal: c.Principal,
-		Depth: c.Depth, Argv: x.Command.Argv, Dir: h.dir(x.Command), Timeout: time.Duration(x.Timeout) * time.Second})
+		Depth: c.Depth, Argv: argv, Dir: h.dir(x.Command), Timeout: time.Duration(x.Timeout) * time.Second,
+		Read: folders(lent), Release: func() { h.giveBack(lent) }})
 	if err != nil {
 		return tool.Result{}, err
 	}
@@ -220,11 +231,12 @@ func (h *HostExec) Question(ctx context.Context, c tool.Call) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return whole(HostExecTool, c.Speak.Text(texts.AskHostExec, h.questionVars(ctx, c.Speak, x.Command, x.Reason)))
+	return whole(HostExecTool, c.Speak.Text(texts.AskHostExec, h.questionVars(ctx, c.Speak, c.Conv, x.Command, x.Reason)))
 }
 
 // questionVars are a command's lines in a question; plan.show uses them too.
-func (h *HostExec) questionVars(ctx context.Context, sp texts.Speaker, cmd tool.Command, reason string) texts.Vars {
+// A sent file the command names shows with its name (ADR-0121).
+func (h *HostExec) questionVars(ctx context.Context, sp texts.Speaker, conv string, cmd tool.Command, reason string) texts.Vars {
 	e := hostcmd.Classify(cmd.Argv)
 	warning := ""
 	if e.Class == hostcmd.Content {
@@ -235,7 +247,7 @@ func (h *HostExec) questionVars(ctx context.Context, sp texts.Speaker, cmd tool.
 	if reason == "" {
 		reason = "—"
 	}
-	where := sp.Text(texts.CmdIn, texts.Vars{"command": shown(cmd.Argv...), "dir": shown(h.dir(cmd))})
+	where := sp.Text(texts.CmdIn, texts.Vars{"command": h.named(ctx, conv, cmd.Argv), "dir": shown(h.dir(cmd))})
 	return texts.Vars{"command": where, "line": sp.Text(e.Line, nil), "warning": warning,
 		varReason: sp.Text(texts.CmdReason, texts.Vars{varReason: text.CodeSlashWords(reason)})}
 }

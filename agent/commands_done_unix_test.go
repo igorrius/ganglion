@@ -27,6 +27,10 @@ type heldStarter struct {
 	cancel context.CancelFunc
 }
 
+func (s *heldStarter) Reading(ctx context.Context, _, argv []string, dir string, env ...string) (*exec.Cmd, error) {
+	return s.Command(ctx, argv, dir, env...)
+}
+
 func (s *heldStarter) Command(ctx context.Context, _ []string, dir string, _ ...string) (*exec.Cmd, error) {
 	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", "cat <&3")
 	cmd.Dir, cmd.ExtraFiles = dir, []*os.File{s.r}

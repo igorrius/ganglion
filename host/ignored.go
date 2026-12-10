@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -20,10 +21,16 @@ const ignoredWait = 5 * time.Second
 // repository's core.fsmonitor start a program with the node's environment.
 // Any doubt is "not ignored", which only leaves out a warning, never lets
 // anything run.
-type Ignored struct{ start Starter }
+type Ignored struct{ start CommandStarter }
+
+// CommandStarter makes a command confined by the sandbox (Starter's
+// Command).
+type CommandStarter interface {
+	Command(ctx context.Context, argv []string, dir string, env ...string) (*exec.Cmd, error)
+}
 
 // NewIgnored returns the check over the sandbox.
-func NewIgnored(start Starter) *Ignored { return &Ignored{start: start} }
+func NewIgnored(start CommandStarter) *Ignored { return &Ignored{start: start} }
 
 // Ignored returns the repository of the first file in argv[1:] that git
 // ignores there. A relative path is read against dir; an argument that is an

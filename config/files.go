@@ -18,6 +18,9 @@ import (
 // janitor sweeps it with the other temporary leftovers.
 const filesTempPrefix = "ganglion-files-"
 
+// lendTempPrefix names the lend folder of a node that keeps nothing on disk.
+const lendTempPrefix = "ganglion-lend-"
+
 // FileFetch provides the function that fetches a received file's bytes from
 // its channel (R-FILE-2). It selects the implementation.
 func FileFetch() do.Provider[files.FetchFunc] {
@@ -63,6 +66,28 @@ func filesDir(b Bootstrap) (string, error) {
 		return os.MkdirTemp("", filesTempPrefix)
 	}
 	return filepath.Abs(filepath.Join(filepath.Dir(b.DB), "files"))
+}
+
+// lendDir is the folder a sent file is lent to a command in: lend/ beside
+// the database, outside the store, as an absolute path (ADR-0121). A node
+// with no database file lends in a temporary folder.
+func lendDir(b Bootstrap) (string, error) {
+	if b.DB == "" || b.DB == memoryDB {
+		return os.MkdirTemp("", lendTempPrefix)
+	}
+	return filepath.Abs(filepath.Join(filepath.Dir(b.DB), "lend"))
+}
+
+// Lender provides the lending of sent files to sandboxed runs, over the
+// store, in the lend folder emptied at start (ADR-0121).
+func Lender() do.Provider[*files.Lender] {
+	return func(i do.Injector) (*files.Lender, error) {
+		dir, err := lendDir(do.MustInvoke[Bootstrap](i))
+		if err != nil {
+			return nil, err
+		}
+		return files.NewLender(do.MustInvoke[*files.Store](i), dir)
+	}
 }
 
 // Files provides the store of received files over the database and its

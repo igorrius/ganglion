@@ -60,6 +60,12 @@ type NodeFiles struct {
 	// cell and every kept message in files the server writes, so a command
 	// must not read it. "" when the node keeps none.
 	BusStore string
+	// Files is the store of received files and Lend the folder a sent
+	// file is lent to a command in (ADR-0119, ADR-0121). Each is denied on
+	// its own, so a command reads neither when the data folder is not
+	// denied as a whole; a lent copy is opened to its command by a Read
+	// grant (Reading). "" when the node keeps none.
+	Files, Lend string
 }
 
 // HomeSecrets is the default list under home: the secret stores and the
@@ -93,7 +99,7 @@ func HomeSecrets(home string) []string {
 func DenyList(home, cwd string, node NodeFiles, environ, extra []string) []string {
 	raw := slices.Concat([]string{node.Binary, node.Settings}, dataFiles(node.DB, cwd, home),
 		[]string{node.LogDir, node.ModulesDir, node.ClaudeDir, node.Workspace, node.Languages, node.MasterKey, node.Releases,
-			node.BackupWork, node.BackupResult, node.BackupRequest, node.BusImport, node.BusStore})
+			node.BackupWork, node.BackupResult, node.BackupRequest, node.BusImport, node.BusStore, node.Files, node.Lend})
 	for _, kv := range environ {
 		if name, v, ok := strings.Cut(kv, "="); ok && strings.HasSuffix(name, "_FILE") && v != "" {
 			raw = append(raw, v)

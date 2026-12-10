@@ -34,7 +34,7 @@ type Plans interface {
 // method is unexported, so no type outside this package can word them: a plan
 // asks about a command exactly as host.exec does.
 type CommandQuestions interface {
-	questionVars(ctx context.Context, sp texts.Speaker, cmd tool.Command, reason string) texts.Vars
+	questionVars(ctx context.Context, sp texts.Speaker, conv string, cmd tool.Command, reason string) texts.Vars
 }
 
 // Errors of plan.show.
@@ -145,7 +145,7 @@ func (t *planShow) Question(ctx context.Context, c tool.Call) (string, error) {
 		if s.Command == nil {
 			continue
 		}
-		v := t.q.questionVars(ctx, c.Speak, *s.Command, s.Reason)
+		v := t.q.questionVars(ctx, c.Speak, c.Conv, *s.Command, s.Reason)
 		fmt.Fprintf(&b, "    %s\n", v["command"])
 		if hostcmd.Classify(s.Command.Argv).Class.NeedsPress() {
 			fmt.Fprintf(&b, "    %s%s\n    %s\n", v["line"], strings.ReplaceAll(v["warning"], "\n", "\n    "), v["reason"])

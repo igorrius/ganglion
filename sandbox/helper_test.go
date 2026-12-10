@@ -524,3 +524,54 @@ func TestACommandCannotListOrWriteTheReleasesFolder(t *testing.T) {
 		t.Fatal("a command made a release folder")
 	}
 }
+
+// TestALentFileIsReadOnlyToItsCommand: the node lends a sent file in a folder
+// of its data directory, denied with the rest; Reading opens that one folder
+// to the command for reading only, so it can neither change the copy, nor
+// add to the folder, nor read the store or another lent folder (ADR-0121).
+func TestALentFileIsReadOnlyToItsCommand(t *testing.T) {
+	data, _ := secretDir(t)
+	store, lend := filepath.Join(data, "files"), filepath.Join(data, "lend")
+	mine, other := filepath.Join(lend, "a"), filepath.Join(lend, "b")
+	for _, d := range []string{store, mine, other} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range []string{filepath.Join(store, "digest"), filepath.Join(mine, "report.txt"), filepath.Join(other, "secret.txt")} {
+		if err := os.WriteFile(f, []byte("lent bytes\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	node := NodeFiles{DB: filepath.Join(data, "ganglion.db"), Files: store, Lend: lend}
+	s := ready(t, Policy{Deny: func() []string { return DenyList("", data, node, nil, nil) }})
+	reading := func(script string) (string, int) {
+		cmd, err := s.Reading(t.Context(), []string{mine}, []string{"sh", "-c", script}, "/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := cmd.CombinedOutput()
+		Release(cmd)
+		if err != nil {
+			return string(out), 1
+		}
+		return string(out), 0
+	}
+	if out, code := reading("cat " + filepath.Join(mine, "report.txt")); code != 0 || out != "lent bytes\n" {
+		t.Fatalf("the lent file was not read: exit %d, %q", code, out)
+	}
+	for _, script := range []string{
+		"echo x >> " + filepath.Join(mine, "report.txt"),
+		"echo x > " + filepath.Join(mine, "new.txt"),
+		"rm " + filepath.Join(mine, "report.txt"),
+		"cat " + filepath.Join(other, "secret.txt"),
+		"cat " + filepath.Join(store, "digest"),
+	} {
+		if out, code := reading(script); code == 0 {
+			t.Errorf("%s: exit 0, %q", script, out)
+		}
+	}
+	if out, code := output(t, s, "/", "cat", filepath.Join(mine, "report.txt")); code == 0 {
+		t.Fatalf("a command without the grant read the lent file: %q", out)
+	}
+}
