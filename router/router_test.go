@@ -13,14 +13,15 @@ func TestVocabularyValues(t *testing.T) {
 	for got, want := range map[string]string{
 		string(router.PurposeChat): "chat", string(router.PurposeCheck): "check", string(router.PurposeCompact): "compact",
 		string(router.PurposeTranslate): "translate", string(router.PurposeMemory): "memory", string(router.PurposeCode): "code",
-		string(router.EffortLow): "low", string(router.EffortMedium): "medium", string(router.EffortHigh): "high",
+		string(router.PurposeVision): "vision",
+		string(router.EffortLow):     "low", string(router.EffortMedium): "medium", string(router.EffortHigh): "high",
 		string(router.EffortXHigh): "xhigh", string(router.EffortMax): "max",
 	} {
 		if got != want {
 			t.Errorf("%q, want %q", got, want)
 		}
 	}
-	if len(router.Purposes) != 6 || router.Purposes[0] != router.PurposeChat {
+	if len(router.Purposes) != 7 || router.Purposes[0] != router.PurposeChat {
 		t.Fatalf("Purposes = %v", router.Purposes)
 	}
 }

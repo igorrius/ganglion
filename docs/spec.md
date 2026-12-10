@@ -313,9 +313,9 @@ Guarantee: **at-least-once + idempotency.**
   ([ADR-0045](adr/0045-metrics-in-the-chat-and-attachments-in-the-outbox.md)).
 - **R-DLV-10.** A file or a picture sent to the agent is never dropped
   silently. The transport tells it that a file came (name, type, size)
-  beside the caption. A text file the agent reads with `file.read` (7.18);
-  for a kind it cannot read yet, it says so (M3c; pictures and PDFs are in
-  "Not now").
+  beside the caption. A text file the agent reads with `file.read`, a
+  picture it looks at with `file.look` when a vision model is configured
+  (7.18); for a kind it cannot read yet, it says so (M3c).
 - **R-DLV-11.** A message with a table or at least two headings goes out as a Telegram rich message
   when `telegram.rich` is on, the default. One with buttons, an edit, an attachment, a fold
   or a superseded answer does not. The transport builds the message's blocks from an allowlist and never
@@ -496,7 +496,7 @@ The skill declares its requirements in the `SKILL.md` frontmatter:
 
 ```yaml
 model:
-  purpose: check       # chat | check | compact | translate | code (R-RTR-6)
+  purpose: check       # chat | check | compact | translate (R-RTR-6)
   tools: true
   context: short       # short | long
   vision: false
@@ -506,7 +506,7 @@ model:
 | Layer | What it does | Phase |
 |---|---|---|
 | 1. Hard filters (tags) | Drops models without the required capabilities; `privacy: local-only` keeps local models only | P1 |
-| 2. Rules and order | Daily budget, worker health and exhausted limits, the task's purpose (a turn → `chat`; the clean-context check → `check`; compaction → `compact`; writing modules and skills → `code`); candidates in the order the config lists them for that purpose (R-RTR-6). A scheduled agent turn is a turn: what must stay cheap is a regular task that needs no model at all, which becomes a reflex (section 1, core hypothesis) | P1 |
+| 2. Rules and order | Daily budget, worker health and exhausted limits, the task's purpose (a turn → `chat`; the clean-context check → `check`; compaction → `compact`; writing modules and skills → `code`; looking at a sent picture → `vision`); candidates in the order the config lists them for that purpose (R-RTR-6). A scheduled agent turn is a turn: what must stay cheap is a regular task that needs no model at all, which becomes a reflex (section 1, core hypothesis) | P1 |
 | 3. Fallback chain | Error, 429, timeout or exhausted limit — take the next candidate | P1 |
 | 4. Classifier | A cheap model estimates task complexity when the skill sets no `purpose` | P2 |
 | 5. Learning | Who succeeded, at what cost, how the human reacted — the rules adapt | P3 |
@@ -552,10 +552,12 @@ model:
   decisions such as the clean-context check), `compact` (history
   compaction), `translate` (fixed texts into a language with no file,
   R-LANG-5), `memory` (the memory review, R-MEM-8, M5), `code` (writing
-  modules and skills, used from P3). The
+  modules and skills, used from P3), `vision` (looking at a picture sent to
+  the agent, R-FILE-7; only models tagged `vision` of an OpenAI-compatible
+  provider, else the start fails). The
   purposes are a fixed list in code; an unknown one fails the start.
   `check`, `compact` and `translate` use `chat`'s list when absent;
-  `memory` uses `check`'s; `code` has no default. The
+  `memory` uses `check`'s; `code` and `vision` have no default. The
   order is the preference; the next entry is taken on an exhausted limit,
   429 or a timeout. `effort` is passed to providers that take one; a
   provider that cannot take an effort set in the config fails the start.
@@ -564,7 +566,7 @@ model:
   (compaction, the clean-context check, translation) are housekeeping and
   are not cut.
   A skill may ask for `chat`, `check`, `compact` or `translate`; `code`
-  waits for P3. Tiers (`smart`, `cheap`) and "cheaper first within a
+  waits for P3, and `vision` is `file.look`'s own. Tiers (`smart`, `cheap`) and "cheaper first within a
   tier" are gone.
 
 ### 7.4. Providers and model access
@@ -1974,8 +1976,14 @@ with no shell, no public address, and no value in clear in the chat
 The agent reads a text file someone sends it, such as a log, a CSV or a
 Markdown file (owner, 2026-12-04,
 [ADR-0119](adr/0119-fetch-a-sent-file-when-the-agent-opens-it-and-keep-it-in-a-store-with-a-ttl.md),
-[design note](design/files-sent-to-the-agent-design.md)). Pictures, PDFs
-and files handed to host commands are later slices on the same store.
+[design note](design/files-sent-to-the-agent-design.md)), and looks at a
+picture through a vision model (owner, 2026-12-10,
+[ADR-0120](adr/0120-a-picture-is-read-by-a-vision-model-through-a-tool-not-put-into-the-chat-history.md)).
+Files handed to host commands
+([ADR-0121](adr/0121-a-host-command-takes-a-sent-file-by-its-id-as-a-read-only-copy.md))
+and PDFs
+([ADR-0122](adr/0122-read-a-sent-pdf-with-pdftotext-in-the-sandbox-and-look-at-a-scanned-page.md))
+are the next slices on the same store, in that order.
 
 - **R-FILE-1.** A sent file is recorded with its message: the
   conversation, the sender, the channel's own reference and the
@@ -2002,7 +2010,36 @@ and files handed to host commands are later slices on the same store.
 - **R-FILE-5.** A file's content is outside content: wrapped as data, and
   it taints the session whoever sent it (R-POL-6).
 - **R-FILE-6.** The note of R-DLV-10 names the file's id, which
-  `file.read` takes; for a kind the agent cannot read it keeps saying so.
+  `file.read` and `file.look` take; for a kind the agent cannot read it
+  keeps saying so.
+- **R-FILE-7.** `file.look(id, question)` asks a model of the `vision`
+  purpose (R-RTR-6) one question about a picture of the turn's
+  conversation: one call with the picture and the question, a fixed system
+  prompt, no tools and no history. The picture never enters the chat
+  history (ADR-0020). Without a `vision` model the tool is not offered. It
+  is an admin tool, as `file.read`.
+- **R-FILE-8.** What is a picture is decided from the bytes: JPEG, PNG,
+  WebP or GIF by their signature, never the name or the sender's type.
+  The dimensions are read from the header before anything is decoded; a
+  picture over 40 megapixels is refused. A picture within the provider's
+  limits (2,048 px on the long side, 5 MB) is sent as it is; a larger one
+  is scaled down in process and sent as JPEG. Anything else gets a fixed
+  answer, as in R-FILE-4.
+- **R-FILE-9.** The vision call keeps the session's privacy: in a
+  local-only session only local vision models are candidates (R-RTR-4).
+  It is a step of the turn, so over the daily budget only free and local
+  models remain. Its answer is outside content: wrapped as data, and it
+  taints the session before the next model call (R-POL-6), whatever the
+  picture's text says.
+- **R-FILE-10.** The note of R-DLV-10 is per kind: a document names its
+  id; a photo names its id when a `vision` model is configured, and
+  otherwise says the agent cannot look at pictures yet.
+- **R-FILE-11.** An album is one turn: the transport marks each message
+  with the channel's album (Telegram's `media_group_id`) and puts it in
+  the inbox as any message; the turn of the album's first message waits up
+  to two seconds from the message's time, then takes the album's messages
+  behind it (R-LIVE-1), so their files and captions are answered at once
+  and every update is still confirmed only once stored (R-DLV-2).
 
 <a id="8-first-reflex-deye-p1"></a>
 
@@ -2681,7 +2718,7 @@ Backups are never cut from P1.
 | Worker protocol | NATS request/reply · gRPC · HTTP | NATS: one bus for events and tasks | Two-node spike in P2 |
 | History and tool format | Own · Anthropic Messages · OpenAI | Decided: neutral own format + MCP tool schemas ([ADR-0020](adr/0020-neutral-history-as-conversation-state.md)) | — |
 | First API provider | Anthropic · Gemini · OpenAI-compatible | Decided for development: the operator's choice ([ADR-0021](adr/0021-providers-chosen-by-the-operator-claude-cli-included.md)); the claude CLI only, as chosen in [ADR-0047](adr/0047-sonnet-answers-during-development.md); OpenRouter fallbacks are a later topic | Revisit with more users or stronger tasks |
-| Choosing models by purpose | Tiers and skill frontmatter only · a router classifier (layer 4) · per-purpose profiles | Decided for roles (owner, 2026-11-09, [ADR-0060](adr/0060-models-by-purpose.md)): purposes `chat`, `check`, `compact`, `code`, each an ordered list with an optional effort (R-RTR-6). Embeddings and vision wait in "Not now"; the classifier stays P2 | — |
+| Choosing models by purpose | Tiers and skill frontmatter only · a router classifier (layer 4) · per-purpose profiles | Decided for roles (owner, 2026-11-09, [ADR-0060](adr/0060-models-by-purpose.md)): purposes `chat`, `check`, `compact`, `code`, each an ordered list with an optional effort (R-RTR-6); `vision` joined for pictures (owner, 2026-12-10, ADR-0120). Embeddings wait in "Not now"; the classifier stays P2 | — |
 | Where nodes live | Cloud hosting · Pi · home PC | Edge in the cloud or on a Pi, claude CLI worker on the owner's PC | The P1 monthly bill |
 | Sleep and wake-up | Always-on process · scale-to-zero | Always-on edge, workers may sleep | Same |
 | Sandbox for scripts and MCP modules | Separate uid + Landlock · bubblewrap/nsjail · WASM | Closed for host commands and skill scripts by [ADR-0039](adr/0039-command-sandbox.md) (accepted 2026-11-08): `no_new_privs`, a clean environment, Landlock, no Unix sockets below Landlock 9, the node not dumpable, fail closed | Railway and a Pi measured with `tools/sandboxprobe`; MCP modules in P3 |
@@ -2984,7 +3021,7 @@ Reviewed at each gate.
     later, as a plugin or a worker: reading everything and working out what to react to, such as in
     an automated chat, needs a classifier and its own targeting.
 - Models by purpose (owner, 2026-11-05): a role for short decisions, embedding
-  models for memory and search, models that read pictures. Whoever sets up an
+  models for memory and search. Whoever sets up an
   agent picks its models, and may have only an OpenAI-compatible API, so ganglion
   does not rank them against one model. Each is taken up when a concrete task
   works badly without it:
@@ -3019,11 +3056,6 @@ Reviewed at each gate.
     open), the Decision 3.0 family, Liquid AI's d1.
 
   Noted 2026-11-02.
-- Reading pictures and PDFs sent to the agent, and handing a received
-  file to a host command (`file`, an antivirus, unpacking): later slices
-  on the store of 7.18 (owner, 2026-11-03 and 2026-12-04,
-  [design note](design/files-sent-to-the-agent-design.md)). A planted PDF
-  is a classic injection path.
 - Plans that approve other tools' calls, not only host commands
   (R-CMD-7) (2026-11-03).
 - The agent creates and manages skills itself: it drafts one from real work,

@@ -84,7 +84,7 @@ func agentParts(i do.Injector) (agent.Config, agent.Deps) {
 	if b.Timeouts.Steps > 0 {
 		cfg.MaxSteps = b.Timeouts.Steps
 	}
-	cfg.Review, cfg.ReviewQuiet = reviewOn(i), b.Agent.Memory.Quiet
+	cfg.Review, cfg.ReviewQuiet, cfg.Vision = reviewOn(i), b.Agent.Memory.Quiet, visionOn(b)
 	return cfg, agent.Deps{
 		States:    do.MustInvoke[*sqlqueue.Queue](i),
 		Languages: do.MustInvoke[*language.Store](i),

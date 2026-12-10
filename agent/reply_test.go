@@ -222,14 +222,14 @@ func TestReplyNoteWithoutASession(t *testing.T) {
 
 func TestUserContentWithANote(t *testing.T) {
 	m := event.Message{Text: "do it", Name: "Igor", Files: []event.File{{Kind: event.FilePhoto}}}
-	content, outside := userContent(m, replyNote{kind: replyEarlier, line: "[note]"})
+	content, outside := userContent(m, replyNote{kind: replyEarlier, line: "[note]"}, false)
 	if !strings.HasPrefix(content, "Igor: do it\n[note]\n") || outside {
 		t.Fatalf("content %q, outside %v", content, outside)
 	}
-	if _, outside := userContent(m, replyNote{kind: replyTainted, line: "[note]", outside: true}); !outside {
+	if _, outside := userContent(m, replyNote{kind: replyTainted, line: "[note]", outside: true}, false); !outside {
 		t.Fatal("an outside note did not make the message outside")
 	}
-	if c, _ := userContent(event.Message{Text: "hi", Name: "Igor"}, replyNote{}); c != "Igor: hi" {
+	if c, _ := userContent(event.Message{Text: "hi", Name: "Igor"}, replyNote{}, false); c != "Igor: hi" {
 		t.Fatalf("no note: %q", c)
 	}
 }

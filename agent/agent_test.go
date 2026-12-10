@@ -318,6 +318,7 @@ func overDefaults(cfg Config) Config {
 	}
 	d.Home = cfg.Home
 	d.Review, d.ReviewQuiet = cfg.Review, cfg.ReviewQuiet
+	d.Vision = cfg.Vision
 	return d
 }
 

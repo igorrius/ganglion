@@ -195,7 +195,8 @@ as the R38 attempt showed. Two means, both **call**:
   and only facts apply. A scripted call's arguments may name what no script
   can know: `$BUILD` (a module build's digest), `$JOB` (a reminder's job) and
   `$FILE`, the id of the newest document the node announced to the model with
-  `[file came: document, …, id <id>]`. The lab reads it from the model's own
+  `[file came: document|photo, …, id <id>]` (a photo note has an id only when
+  the node has a vision model). The lab reads it from the model's own
   request, so it stays off the node's tables and the id stays random. A
   request with no such note leaves the token in place, the call fails and so
   does the scenario.
@@ -204,7 +205,17 @@ as the R38 attempt showed. Two means, both **call**:
   it holds one fixed line. Its `size` is the content's length when left out.
   The fact `downloads: n` counts the fetches of file bytes the node made from
   the fake Bot API (`getFile` calls are not counted), so a scenario can show
-  that a second read is served from the node's own copy.
+  that a second read is served from the node's own copy. A photo carries real
+  bytes the same way. `send: {caption: …, album: [{kind: photo, file: …}, …]}`
+  sends an album: the fake Bot API gives the items consecutive updates with one
+  `media_group_id`, and the caption goes on the first.
+- The scripted node has a vision model (`vision`, the purpose `vision`, on the
+  same fake provider). The scenario's `vision: [answer, …]` is what it says of
+  each picture, in order, then "a picture"; a request with no `image_url` data
+  URL part gets "NO IMAGE IN THE REQUEST", so a fact on the answer catches it.
+  The fact `looks: n` counts the calls to it. `vision_off: true` removes the
+  model and the purpose, so the agent is not offered `file.look` and its note
+  says it cannot look at pictures.
 
 **A scenario must be able to fail.** Each scenario states in `why` the bug it
 guards against. The plan proves the runner on seeded faults (section 8).

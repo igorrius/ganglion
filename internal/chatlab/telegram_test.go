@@ -210,7 +210,8 @@ type update struct {
 			FileSize int64  `json:"file_size"`
 			FileID   string `json:"file_id"`
 		}
-		Photo []struct {
+		MediaGroupID string `json:"media_group_id"`
+		Photo        []struct {
 			FileSize int64  `json:"file_size"`
 			FileID   string `json:"file_id"`
 		}
@@ -261,6 +262,31 @@ func TestSendFileRegistersItsBytes(t *testing.T) {
 		if err := json.Unmarshal(postBot(t, fake, "getFile", map[string]any{"file_id": id}), &meta); err != nil || meta.FilePath == "" {
 			t.Fatalf("getFile %q = %+v, %v", id, meta, err)
 		}
+	}
+}
+
+func TestSendFileAlbum(t *testing.T) {
+	p, fake := newTestPeer(t)
+	f := File{Caption: "both", Album: []File{{Kind: KindPhoto, Data: []byte("one")}, {Kind: KindPhoto, Data: []byte("two")}}}
+	if err := p.SendFile(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SendFile(context.Background(), File{Album: []File{{Kind: KindPhoto}}}); err != nil {
+		t.Fatal(err)
+	}
+	ups := pendingUpdates(t, fake)
+	if len(ups) != 3 {
+		t.Fatalf("%d updates", len(ups))
+	}
+	a, b, c := ups[0].Message, ups[1].Message, ups[2].Message
+	if a.MediaGroupID == "" || a.MediaGroupID != b.MediaGroupID || c.MediaGroupID == a.MediaGroupID {
+		t.Fatalf("media groups %q %q %q", a.MediaGroupID, b.MediaGroupID, c.MediaGroupID)
+	}
+	if a.Caption != "both" || b.Caption != "" {
+		t.Fatalf("captions %q %q", a.Caption, b.Caption)
+	}
+	if a.Photo[0].FileID == b.Photo[0].FileID {
+		t.Fatalf("both photos have the id %q", a.Photo[0].FileID)
 	}
 }
 

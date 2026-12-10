@@ -42,6 +42,9 @@ type File struct {
 	Caption string `yaml:"caption"`
 	Text    string `yaml:"text"` // the content, inline
 	Path    string `yaml:"file"` // the content, a file under the scenario's directory
+	// Album sends these files as one album (a media group): the other fields
+	// of this File are then only its Caption, shown on the first item.
+	Album []File `yaml:"album"`
 	// Data is the content, read by LoadScenario from Text or Path; nil for none.
 	Data []byte `yaml:"-" json:"-"`
 }

@@ -7,6 +7,7 @@ package openai
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -67,6 +68,43 @@ type wireMessage struct {
 	Content    *string        `json:"content"`
 	ToolCalls  []wireToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string         `json:"tool_call_id,omitempty"`
+	// Parts replace Content in a request: a user message's text and its
+	// pictures (ADR-0120). Answers never carry them.
+	Parts []wirePart `json:"-"`
+}
+
+// wirePart is one part of a message's content: text or a picture as a
+// data URL.
+type wirePart struct {
+	Type     string        `json:"type"`
+	Text     string        `json:"text,omitempty"`
+	ImageURL *wireImageURL `json:"image_url,omitempty"`
+}
+
+type wireImageURL struct {
+	URL string `json:"url"`
+}
+
+// MarshalJSON writes the content as parts when the message has any.
+func (m wireMessage) MarshalJSON() ([]byte, error) {
+	type plain wireMessage
+	if len(m.Parts) == 0 {
+		return json.Marshal(plain(m))
+	}
+	return json.Marshal(struct {
+		Role    string     `json:"role"`
+		Content []wirePart `json:"content"`
+	}{m.Role, m.Parts})
+}
+
+// parts is a user message's text and pictures as content parts.
+func parts(m provider.Message) []wirePart {
+	out := []wirePart{{Type: "text", Text: m.Content}}
+	for _, img := range m.Images {
+		url := "data:" + img.MIME + ";base64," + base64.StdEncoding.EncodeToString(img.Data)
+		out = append(out, wirePart{Type: "image_url", ImageURL: &wireImageURL{URL: url}})
+	}
+	return out
 }
 
 type wireTool struct {
@@ -111,6 +149,9 @@ func toWire(req provider.ChatRequest) wireRequest {
 		wm := wireMessage{Role: string(m.Role), Content: &content, ToolCallID: m.ToolCallID}
 		if m.Role == provider.RoleAssistant && len(m.ToolCalls) > 0 && content == "" {
 			wm.Content = nil
+		}
+		if m.Role == provider.RoleUser && len(m.Images) > 0 {
+			wm.Parts = parts(m)
 		}
 		for _, tc := range m.ToolCalls {
 			var wt wireToolCall

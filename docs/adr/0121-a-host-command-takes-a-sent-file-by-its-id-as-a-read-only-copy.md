@@ -1,6 +1,6 @@
 # ADR-0121: A host command takes a sent file by its id, as a read-only copy that lives as long as the command
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-05
 - **Deciders:** Igor Artasevych
 - **Spec:** [7.18](../spec.md#718-files-sent-to-the-agent) (R-FILE-1…6), [7.12](../spec.md#712-host-commands-and-plans) (R-CMD-1…8), [7.6](../spec.md#76-action-policies-and-risk-classes) (R-POL-6), [14](../spec.md#14-not-now); [ADR-0038](0038-host-commands-as-argv-with-classes-in-code.md), [ADR-0039](0039-command-sandbox.md), [ADR-0119](0119-fetch-a-sent-file-when-the-agent-opens-it-and-keep-it-in-a-store-with-a-ttl.md)

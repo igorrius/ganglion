@@ -80,10 +80,10 @@ func withJob(args string, r providertest.Request) string {
 // place, so the call fails and so does the scenario.
 const FileToken = "$FILE"
 
-var fileRE = regexp.MustCompile(`\[file came: document, [^;\]]*?, id (f[0-9a-z]{7})\b`)
+var fileRE = regexp.MustCompile(`\[file came: (?:document|photo), [^;\]]*?, id (f[0-9a-z]{7})\b`)
 
 // withFile is args with FileToken replaced by the id of the newest document
-// note of r; args is returned as it is when there is none.
+// or photo note of r; args is returned as it is when there is none.
 func withFile(args string, r providertest.Request) string {
 	return fill(args, FileToken, fileRE, r)
 }

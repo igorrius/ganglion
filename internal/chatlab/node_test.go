@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/igorrius/ganglion/provider/providertest"
 )
 
 const quietLimit = 30 * time.Second
@@ -93,6 +95,28 @@ func taskArgs(t *testing.T, at time.Time) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+func TestCarriesImage(t *testing.T) {
+	part := func(url string) map[string]any {
+		return map[string]any{"role": "user", "content": []any{
+			map[string]any{"type": "text", "text": "what"},
+			map[string]any{"type": "image_url", "image_url": map[string]any{"url": url}},
+		}}
+	}
+	for name, tc := range map[string]struct {
+		msgs []map[string]any
+		want bool
+	}{
+		"a data image":     {[]map[string]any{part("data:image/jpeg;base64,AAAA")}, true},
+		"a remote url":     {[]map[string]any{part("https://example.com/a.jpg")}, false},
+		"text only":        {[]map[string]any{{"role": "user", "content": "data:image/png;base64,AAAA"}}, false},
+		"a text part only": {[]map[string]any{{"role": "user", "content": []any{map[string]any{"type": "text", "text": "x"}}}}, false},
+	} {
+		if got := carriesImage(providertest.Request{Messages: tc.msgs}); got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
 }
 
 func TestScriptedNodeAnswers(t *testing.T) {

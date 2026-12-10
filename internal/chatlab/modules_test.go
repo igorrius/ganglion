@@ -58,8 +58,14 @@ func TestWithFileTakesTheNewestDocumentId(t *testing.T) {
 	if got := withFile(`{"id":"$FILE","start":2000}`, req); got != `{"id":"f7q2b0dm","start":2000}` {
 		t.Fatalf("args = %s", got)
 	}
+	seen := providertest.Request{Messages: []map[string]any{
+		{"role": "user", "content": "[file came: photo, image/jpeg, 2.0 KB, id f9z8y7xw]"},
+	}}
+	if got := withFile(`{"id":"$FILE"}`, seen); got != `{"id":"f9z8y7xw"}` {
+		t.Fatalf("a photo note with an id: %s", got)
+	}
 	photo := providertest.Request{Messages: []map[string]any{
-		{"role": "user", "content": "[file came: photo, image/jpeg, 2.0 KB; you cannot open files yet]"},
+		{"role": "user", "content": "[file came: photo, image/jpeg, 2.0 KB; you cannot look at pictures yet]"},
 	}}
 	if got := withFile(`{"id":"$FILE"}`, photo); got != `{"id":"$FILE"}` {
 		t.Fatalf("with no id known the token stays: %s", got)

@@ -44,6 +44,7 @@ A purpose is a job. Each lists its models in the order they are tried. If a mode
 | `translate` | The bot's fixed texts in a new language. | Uses `chat`'s list. |
 | `memory` | The memory review. | Uses `check`'s list. |
 | `code` | Writing modules and skills. | No fallback. |
+| `vision` | Looking at pictures you send. Only models marked `vision: true`, on an `openai` provider. | No fallback: the agent says it cannot see pictures. |
 
 ```yaml
   purposes:
@@ -53,6 +54,19 @@ A purpose is a job. Each lists its models in the order they are tried. If a mode
 ```
 
 `effort` is `low`, `medium` or `high`, and also `xhigh` or `max` on the `claude-cli` route.
+
+## A model that sees pictures
+
+The chat model does not need to see pictures. When you send a photo or a screenshot, the agent asks a separate vision model about it, with the question you asked, and works with its answer. Add one cheap model that reads images and list it under `vision`:
+
+```yaml
+  models:
+    - {id: eyes, provider: openrouter, name: "<vision-model>", vision: true, context: 128000, price_in: 0.1, price_out: 0.4}
+  purposes:
+    vision: [{model: eyes}]
+```
+
+The `claude-cli` route cannot pass a picture, so a vision model comes from an `openai` provider (OpenRouter, OpenAI, a local Ollama model that reads images). Each picture the agent opens costs one call to this model. In a conversation that holds private data from a skill marked local-only, only a model with `local: true` may see the picture.
 
 ## Logging in the claude CLI
 

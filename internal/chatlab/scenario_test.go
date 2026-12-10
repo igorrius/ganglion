@@ -132,6 +132,13 @@ func TestLoadScenarioRefuses(t *testing.T) {
 		{"advance of both", "name: x\nwhy: y\nsteps:\n  - advance: {confirmations: 1m, scheduler: 1m}\n  - judge: holds\n", "advance"},
 		{"reach without a tool", "name: x\nwhy: y\nsteps:\n  - reach: {nudge: go}\n  - judge: holds\n", "reach"},
 		{"file of an unknown kind", "name: x\nwhy: y\nsteps:\n  - send: {kind: voice, name: a.ogg}\n  - judge: holds\n", "kind"},
+		{"album with a kind", "name: x\nwhy: y\nsteps:\n  - send: {kind: photo, album: [{kind: photo}]}\n  - judge: holds\n", "album"},
+		{"album of an album", "name: x\nwhy: y\nsteps:\n  - send: {album: [{album: [{kind: photo}]}]}\n  - judge: holds\n", "album"},
+		{"album of an unknown kind", "name: x\nwhy: y\nsteps:\n  - send: {album: [{kind: voice}]}\n  - judge: holds\n", "kind"},
+		{"vision without scripted", "name: x\nwhy: y\nvision: [a]\n" + ok, "vision"},
+		{"vision_off without scripted", "name: x\nwhy: y\nvision_off: true\n" + ok, "vision"},
+		{"vision answers with vision_off", "name: x\nwhy: y\nmodel: scripted\nscript: [{say: a}]\nvision: [a]\nvision_off: true\nsteps:\n  - facts: {questions: 1}\n", "vision"},
+		{"looks of a real model", "name: x\nwhy: y\nsteps:\n  - facts: {looks: 1}\n", "looks"},
 		{"reply to nothing", "name: x\nwhy: y\nsteps:\n  - reply: {to: '', say: more?}\n  - judge: holds\n", "reply"},
 		{"reply saying nothing", "name: x\nwhy: y\nsteps:\n  - reply: {to: apples}\n  - judge: holds\n", "reply"},
 	} {
@@ -294,5 +301,38 @@ steps:
 		if err == nil {
 			t.Errorf("%s: a bad file loaded", name)
 		}
+	}
+}
+
+func TestLoadScenarioAlbum(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "files"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "files", "a.jpg"), []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadScenario(writeScenario(t, dir, "x", `name: x
+why: y
+model: scripted
+vision: [a picture of a meter]
+script: [{say: ok}]
+steps:
+  - send:
+      caption: two photos
+      album:
+        - {kind: photo, file: files/a.jpg}
+        - {kind: photo, text: two}
+  - facts: {looks: 1}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := s.Steps[0].Send.Album
+	if len(a) != 2 || string(a[0].Data) != "one" || string(a[1].Data) != "two" {
+		t.Fatalf("album %+v", a)
+	}
+	if len(s.Vision) != 1 || s.Steps[1].Facts.Looks == nil || *s.Steps[1].Facts.Looks != 1 {
+		t.Fatalf("vision %v, facts %+v", s.Vision, s.Steps[1].Facts)
 	}
 }

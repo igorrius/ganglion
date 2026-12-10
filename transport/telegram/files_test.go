@@ -58,3 +58,29 @@ func TestDocumentCarriesNameTypeSize(t *testing.T) {
 		t.Fatalf("voice %+v", v)
 	}
 }
+
+// R-LIVE-1: the messages of an album carry Telegram's media_group_id, so the
+// agent can join them; a lone message has none.
+func TestAlbumMessagesShareAnAlbumKey(t *testing.T) {
+	fake := telegramtest.NewServer(t, testToken)
+	c := &collector{}
+	run(t, newTransport(t, fake), c.sink)
+	photo := func(id string, group string) telegramtest.Incoming {
+		extra := map[string]any{"photo": []map[string]any{{"file_id": id, "file_unique_id": id, "width": 90, "height": 90}}}
+		if group != "" {
+			extra["media_group_id"] = group
+		}
+		return telegramtest.Incoming{ChatID: 1, UserID: 1, Extra: extra}
+	}
+	fake.AddMessage(photo("a", "1234567890"))
+	fake.AddMessage(photo("b", "1234567890"))
+	fake.AddMessage(photo("c", ""))
+	eventually(t, "three events", func() bool { return len(c.got()) == 3 })
+	first, second, lone := payload(t, c.got()[0]), payload(t, c.got()[1]), payload(t, c.got()[2])
+	if first.Album == "" || first.Album != second.Album {
+		t.Fatalf("albums %q and %q, want the same non-empty key", first.Album, second.Album)
+	}
+	if lone.Album != "" {
+		t.Fatalf("lone message album %q, want none", lone.Album)
+	}
+}

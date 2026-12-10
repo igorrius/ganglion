@@ -116,16 +116,21 @@ models:
     - {id: haiku, provider: claude, name: haiku, tools: true, context: 200000}
     - {id: opus, provider: claude, name: opus, tools: true, context: 200000}
     # - {id: flash, provider: openrouter, name: deepseek/deepseek-v4.1-flash, tools: true, context: 1048576, price_in: 0.045, price_out: 0.5}
+    # A model that reads images (vision: true), for the vision purpose below.
+    # - {id: eyes, provider: openrouter, name: <vision-model>, vision: true, context: 128000, price_in: 0.1, price_out: 0.4}
 
   # Each purpose lists its models in the order they are tried; effort is low,
   # medium or high (an openai provider) and also xhigh or max (claude-cli).
   # check, compact and translate use chat's list when they have none of
   # their own; memory (the memory review) uses check's; code has no fallback.
+  # vision looks at pictures sent to the agent: only vision: true models of an
+  # openai provider; without it the agent says it cannot see pictures.
   purposes:
     chat:    [{model: sonnet, effort: medium}, {model: haiku}]
     check:   [{model: haiku, effort: low}, {model: sonnet, effort: low}]
     compact: [{model: haiku}]
     code:    [{model: opus, effort: high}, {model: sonnet, effort: high}]
+    # vision:  [{model: eyes}]
 
 # Names for the conversations a message may be sent to: a connected group, a
 # topic of a forum, a private chat. The node writes a line when you ask it, in

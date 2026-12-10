@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/netip"
 	"net/url"
 	"slices"
@@ -31,11 +32,12 @@ const (
 // Telegram is the Peer of a chat with the fake Bot API: the node's real
 // Telegram adapter talks to the same fake.
 type Telegram struct {
-	fake *telegramtest.Server
-	chat int64
-	name string
-	last atomic.Int64 // the newest update this peer added
-	file atomic.Int64 // how many files this peer sent
+	fake  *telegramtest.Server
+	chat  int64
+	name  string
+	last  atomic.Int64 // the newest update this peer added
+	file  atomic.Int64 // how many files this peer sent
+	album atomic.Int64 // how many albums this peer sent
 }
 
 // NewTelegram returns the person named name in chat, on fake.
@@ -62,7 +64,32 @@ func (p *Telegram) Write(w Writing) {
 }
 
 // SendFile implements Peer.
-func (p *Telegram) SendFile(_ context.Context, f File) error {
+func (p *Telegram) SendFile(ctx context.Context, f File) error {
+	if len(f.Album) > 0 {
+		return p.sendAlbum(ctx, f)
+	}
+	return p.sendOne(f, nil)
+}
+
+// sendAlbum sends the items one after another with no pause, sharing one
+// media_group_id, as Telegram delivers an album; the caption is the first
+// item's.
+func (p *Telegram) sendAlbum(_ context.Context, f File) error {
+	group := fmt.Sprintf("lab-album-%d", p.album.Add(1))
+	for i, it := range f.Album {
+		it.Caption = ""
+		if i == 0 {
+			it.Caption = f.Caption
+		}
+		if err := p.sendOne(it, map[string]any{"media_group_id": group}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// sendOne sends one file; extra are more fields of the message.
+func (p *Telegram) sendOne(f File, more map[string]any) error {
 	id := fmt.Sprintf("%s-%d", labFile, p.file.Add(1))
 	data := f.Data
 	if data == nil {
@@ -82,6 +109,7 @@ func (p *Telegram) SendFile(_ context.Context, f File) error {
 	default:
 		return fmt.Errorf("chatlab: file kind %q", f.Kind)
 	}
+	maps.Copy(extra, more)
 	p.fake.AddFile(id, data)
 	p.last.Store(p.fake.AddMessage(telegramtest.Incoming{ChatID: p.chat, UserID: p.chat, Name: p.name, Caption: f.Caption, Extra: extra}))
 	return nil

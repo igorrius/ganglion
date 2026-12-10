@@ -513,3 +513,17 @@ func TestEffortIsAnArgument(t *testing.T) {
 		}
 	}
 }
+
+// The worker's prompt is text: a request with a picture is refused before
+// claude starts, so the router tries the next model (ADR-0120).
+func TestPicturesAreRefused(t *testing.T) {
+	c, rec := fake(t, "ok")
+	msgs := []provider.Message{{Role: provider.RoleUser, Content: "what is on it?", Images: []provider.Image{{MIME: "image/png", Data: []byte{1}}}}}
+	_, err := c.Chat(context.Background(), provider.ChatRequest{Model: "haiku", Messages: msgs})
+	if kind(t, err) != provider.KindBadRequest {
+		t.Fatalf("err = %v", err)
+	}
+	if b, _ := os.ReadFile(rec); len(b) > 0 {
+		t.Fatalf("claude ran: %s", b)
+	}
+}

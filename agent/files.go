@@ -15,7 +15,7 @@ import (
 )
 
 // filesRule is the core rule for files sent to the agent (R-DLV-10).
-const filesRule = `A "[file came: ...]" line means the sender sent a file. A line with an id is a file you can read with file.read (page through a long one with start and length) when the person asks about it or the request needs it. A line without an id is a file you cannot open yet: say so, and answer what you can from their words.`
+const filesRule = `A "[file came: ...]" line means the sender sent a file. A line with an id is a file you can open when the person asks about it or the request needs it: read a text file with file.read (page through a long one with start and length); look at a picture, a photo or a document that is one, with file.look when you are offered it, asking what the person wants to know. A line without an id is a file you cannot open yet: say so, and answer what you can from their words.`
 
 // FileRecorder records a file of a message under the node's id (files.Store).
 // Recording the same file of the same message again gives the same id.
@@ -69,19 +69,18 @@ var mimeType = regexp.MustCompile(`^[a-z0-9][a-z0-9.+-]{0,30}/[a-z0-9][a-z0-9.+-
 // fileNotes are the lines that tell the model which files came with a
 // message. A name is the sender's text, maybe someone else's: it is
 // cleaned, capped and wrapped as data, and named reports that one was
-// shown, which taints the session.
-func fileNotes(fs []event.File) (notes string, named bool) {
+// shown, which taints the session. The note says per kind whether the
+// agent can open the file (R-DLV-10, R-FILE-6, R-FILE-10): a document
+// always, a photo when vision is on.
+func fileNotes(fs []event.File, vision bool) (notes string, named bool) {
 	var b strings.Builder
 	for _, f := range fs {
 		typ := strings.ToLower(f.Type)
 		if !mimeType.MatchString(typ) {
 			typ = "unknown type"
 		}
-		if f.ID != "" && f.Kind == event.FileDocument {
-			fmt.Fprintf(&b, "\n[file came: %s, %s, %s, id %s", fileKind(f.Kind), typ, fileSize(f.Size), f.ID)
-		} else {
-			fmt.Fprintf(&b, "\n[file came: %s, %s, %s; you cannot open files yet", fileKind(f.Kind), typ, fileSize(f.Size))
-		}
+		fmt.Fprintf(&b, "\n[file came: %s, %s, %s", fileKind(f.Kind), typ, fileSize(f.Size))
+		b.WriteString(opening(f, vision))
 		if name := cleanName(f.Name); name != "" {
 			b.WriteString("; its name: " + tool.WrapExternal(sourceFileName, name))
 			named = true
@@ -89,6 +88,20 @@ func fileNotes(fs []event.File) (notes string, named bool) {
 		b.WriteString("]")
 	}
 	return b.String(), named
+}
+
+// opening is the end of a file's note that says how it opens: its id, or
+// why it does not.
+func opening(f event.File, vision bool) string {
+	switch {
+	case f.ID == "":
+		return "; you cannot open files yet"
+	case f.Kind == event.FileDocument, f.Kind == event.FilePhoto && vision:
+		return ", id " + f.ID
+	case f.Kind == event.FilePhoto:
+		return "; you cannot look at pictures yet"
+	}
+	return "; you cannot open files yet"
 }
 
 // fileKind is the kind as the note shows it; a kind the agent does not

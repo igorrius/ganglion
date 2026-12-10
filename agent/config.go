@@ -22,6 +22,9 @@ type Config struct {
 	// ReviewQuiet is how long the chat is silent first.
 	Review      bool
 	ReviewQuiet time.Duration
+	// Vision says file.look is offered: a photo's note gives its id, else
+	// the note says the agent cannot look at pictures (R-FILE-10, ADR-0120).
+	Vision bool
 }
 
 // DefaultConfig returns the agent's defaults.

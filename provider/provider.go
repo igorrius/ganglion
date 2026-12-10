@@ -33,6 +33,17 @@ type Message struct {
 	Content    string     `json:"content,omitempty"`
 	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`   // assistant only
 	ToolCallID string     `json:"tool_call_id,omitempty"` // tool only: the call this result answers
+	// Images are pictures sent with a user message, after its text. They
+	// travel only in a single call without history (file.look, ADR-0120)
+	// and are never stored: the history keeps text only (ADR-0020).
+	Images []Image `json:"-"`
+}
+
+// Image is a picture for a model that reads them: its MIME type
+// (image/jpeg, image/png, image/webp or image/gif) and its bytes.
+type Image struct {
+	MIME string
+	Data []byte
 }
 
 // ToolCall is the model asking to run a tool.

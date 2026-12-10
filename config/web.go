@@ -11,10 +11,13 @@ import (
 	"github.com/igorrius/ganglion/modstore"
 	"github.com/igorrius/ganglion/modstore/release"
 	"github.com/igorrius/ganglion/modules/html2md"
+	"github.com/igorrius/ganglion/provider"
+	"github.com/igorrius/ganglion/router"
 	"github.com/igorrius/ganglion/runner"
 	"github.com/igorrius/ganglion/settings"
 	"github.com/igorrius/ganglion/tool"
 	"github.com/igorrius/ganglion/tool/builtin"
+	"github.com/igorrius/ganglion/vision"
 	"github.com/igorrius/ganglion/web"
 	"github.com/samber/do/v2"
 )
@@ -88,7 +91,8 @@ func DuckDuckGoSearch() do.Provider[web.Searcher] {
 }
 
 // Reading is the tools that read outside content for the agent: web.fetch
-// and file.read always, web.search when a backend is on.
+// and file.read always, file.look when the vision purpose lists a model,
+// web.search when a backend is on.
 type Reading struct {
 	Tools []tool.Handler
 }
@@ -97,8 +101,11 @@ type Reading struct {
 // DuckDuckGo without one; agent.search.mode: off leaves web.search out.
 func Read() do.Provider[Reading] {
 	return func(i do.Injector) (Reading, error) {
-		tools := []tool.Handler{builtin.NewWebFetch(do.MustInvoke[*web.Fetcher](i)), builtin.NewFileRead(do.MustInvoke[*files.Store](i))}
 		b := do.MustInvoke[Bootstrap](i)
+		tools := []tool.Handler{builtin.NewWebFetch(do.MustInvoke[*web.Fetcher](i)), builtin.NewFileRead(do.MustInvoke[*files.Store](i))}
+		if visionOn(b) {
+			tools = append(tools, builtin.NewFileLook(do.MustInvoke[*files.Store](i), do.MustInvoke[*vision.Looker](i)))
+		}
 		if b.Agent.SearchOff {
 			return Reading{Tools: tools}, nil
 		}
@@ -107,5 +114,17 @@ func Read() do.Provider[Reading] {
 			backend = searchBrave
 		}
 		return Reading{Tools: append(tools, builtin.NewWebSearch(do.MustInvokeNamed[web.Searcher](i, backend)))}, nil
+	}
+}
+
+// visionOn reports whether the vision purpose lists a model, so file.look
+// is offered and a photo's note gives its id (ADR-0120).
+func visionOn(b Bootstrap) bool { return b.Agent.Models != nil && b.Agent.Models.VisionOn() }
+
+// Looker provides file.look's vision calls over the router's models.
+func Looker() do.Provider[*vision.Looker] {
+	return func(i do.Injector) (*vision.Looker, error) {
+		return vision.New(do.MustInvoke[router.Router](i), do.MustInvoke[map[string]provider.Provider](i),
+			vision.WithLogger(do.MustInvoke[*slog.Logger](i))), nil
 	}
 }

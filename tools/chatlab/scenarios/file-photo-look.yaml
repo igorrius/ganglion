@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
+name: file-photo-look
+why: A photo the owner sends must be looked at through file.look (one download, one call to the vision model carrying the real picture), and what the picture shows is outside content that taints the session (R-FILE-10).
+covers:
+  - vision/**
+  - tool/builtin/file_look.go
+  - agent/files.go
+  - config/web.go
+  - provider/openai/client.go
+  - transport/telegram/transport.go
+  - transport/telegram/telegramtest/files.go
+model: scripted
+vision:
+  - "The meter reads 04512 kWh (marker 7781)."
+script:
+  - {tool: file.look, args: '{"id":"$FILE","question":"What is the reading on the meter?"}'}
+  - {say: "The meter shows 04512 kWh (marker 7781)."}
+steps:
+  - send: {kind: photo, name: meter.jpg, file: files/meter.jpg, caption: "What does this meter show?"}
+  - facts:
+      journal:
+        - {tool: file.look, decision: allowed, count: 1}
+        - {tool: file.look, decision: allowed, result_contains: "04512", count: 1}
+      reply: {contains: "marker 7781", not_contains: "NO IMAGE"}
+      looks: 1
+      tainted: true
+      downloads: 1
+      questions: 0

@@ -379,6 +379,7 @@ func (t *Transport) incoming(botID int64, m *message, text string, fs []event.Fi
 		Forwarded:     present(m.ForwardOrigin) || m.IsAutomaticForward || present(m.RichMessage),
 		ExternalReply: present(m.ExternalReply),
 		Files:         fs,
+		Album:         m.MediaGroupID,
 	}
 	if m.Quote != nil {
 		msg.Quote = hideLine(m.Quote.Text)

@@ -72,6 +72,9 @@ type message struct {
 	// or changed its icon; of both only the name is read, as the topic's
 	// title (R-CFG-12).
 	ForumTopicEdited json.RawMessage `json:"forum_topic_edited,omitempty"`
+	// MediaGroupID is the id Telegram gives each message of an album; only
+	// the equality of ids is read.
+	MediaGroupID string `json:"media_group_id,omitempty"`
 	// Files that came with the message (R-DLV-10); only what describes
 	// them is read, and the file id only as the reference a fetch needs.
 	Photo     []fileInfo `json:"photo,omitempty"`

@@ -27,6 +27,7 @@ func TestCheck(t *testing.T) {
 		Jobs:      map[string]int{"reminder": 1},
 		Deleted:   1,
 		Downloads: 1,
+		Looks:     2,
 		ModelSaw:  "[{Messages:[user: connect]}]",
 	}
 	for _, tc := range []struct {
@@ -68,6 +69,8 @@ func TestCheck(t *testing.T) {
 		{"wrong deleted", Facts{Deleted: new(0)}, "deleted"},
 		{"downloads", Facts{Downloads: new(1)}, ""},
 		{"wrong downloads", Facts{Downloads: new(0)}, "downloads"},
+		{"looks", Facts{Looks: new(2)}, ""},
+		{"wrong looks", Facts{Looks: new(1)}, "looks"},
 		{"what the model saw", Facts{ModelSaw: &Text{NotContains: "gauth1"}}, ""},
 		{"the model saw it", Facts{ModelSaw: &Text{NotContains: "connect"}}, "model_saw"},
 		{"a card", Facts{Card: &Text{Contains: "Details"}}, ""},
