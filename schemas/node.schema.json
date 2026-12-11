@@ -506,7 +506,7 @@
       }
     },
     "purposes": {
-      "description": "Each purpose lists its models in the order they are tried. A missing check, compact or translate uses chat's list; a missing memory uses check's; a missing code means no code model; a missing vision means the agent does not look at pictures.",
+      "description": "Each purpose lists its models in the order they are tried. A missing check, compact or translate uses chat's list; a missing memory uses check's; a missing code means no code model; a missing vision uses chat's models marked vision: true.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -516,7 +516,7 @@
         "translate": { "description": "Translation of the node's own messages. Missing uses chat's list.", "type": "array", "items": { "$ref": "#/$defs/choice" } },
         "memory": { "description": "The memory review of a quiet conversation (R-MEM-8). Missing uses check's list.", "type": "array", "items": { "$ref": "#/$defs/choice" } },
         "code": { "description": "Writing module code. Missing means none: the node does not write code.", "type": "array", "items": { "$ref": "#/$defs/choice" } },
-        "vision": { "description": "Looking at a picture sent to the agent (file.look). Only models marked vision: true of an openai provider. Missing means none: the agent says it cannot see pictures.", "type": "array", "items": { "$ref": "#/$defs/choice" } }
+        "vision": { "description": "Looking at a picture sent to the agent (file.look). Only models marked vision: true. Missing uses chat's models marked vision: true; with none, the agent says it cannot see pictures.", "type": "array", "items": { "$ref": "#/$defs/choice" } }
       }
     },
     "destination": {

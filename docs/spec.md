@@ -553,11 +553,13 @@ model:
   compaction), `translate` (fixed texts into a language with no file,
   R-LANG-5), `memory` (the memory review, R-MEM-8, M5), `code` (writing
   modules and skills, used from P3), `vision` (looking at a picture sent to
-  the agent, R-FILE-7; only models tagged `vision` of an OpenAI-compatible
-  provider, else the start fails). The
+  the agent, R-FILE-7; only models tagged `vision`, else the start fails). The
   purposes are a fixed list in code; an unknown one fails the start.
   `check`, `compact` and `translate` use `chat`'s list when absent;
-  `memory` uses `check`'s; `code` and `vision` have no default. The
+  `memory` uses `check`'s; `vision` uses the models of `chat`'s list
+  tagged `vision`, and has no list when none is
+  ([ADR-0123](adr/0123-pictures-go-to-the-chat-model-when-it-sees-them-the-claude-cli-included.md));
+  `code` has no default. The
   order is the preference; the next entry is taken on an exhausted limit,
   429 or a timeout. `effort` is passed to providers that take one; a
   provider that cannot take an effort set in the config fails the start.
@@ -2022,7 +2024,9 @@ through the vision model
   conversation: one call with the picture and the question, a fixed system
   prompt, no tools and no history. The picture never enters the chat
   history (ADR-0020). Without a `vision` model the tool is not offered. It
-  is an admin tool, as `file.read`.
+  is an admin tool, as `file.read`. The claude CLI worker sends such a call
+  as one stream-json user message with the picture as an image block; it
+  refuses a picture together with tools (ADR-0123).
 - **R-FILE-8.** What is a picture is decided from the bytes: JPEG, PNG,
   WebP or GIF by their signature, never the name or the sender's type.
   The dimensions are read from the header before anything is decoded; a
@@ -2037,7 +2041,8 @@ through the vision model
   taints the session before the next model call (R-POL-6), whatever the
   picture's text says.
 - **R-FILE-10.** The note of R-DLV-10 is per kind: a document names its
-  id; a photo names its id when a `vision` model is configured, and
+  id; a photo names its id when a `vision` model is configured (listed, or
+  a `chat` model tagged `vision`), and
   otherwise says the agent cannot look at pictures yet.
 - **R-FILE-11.** An album is one turn: the transport marks each message
   with the channel's album (Telegram's `media_group_id`) and puts it in

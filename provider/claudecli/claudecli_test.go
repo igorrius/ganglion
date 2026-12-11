@@ -55,6 +55,13 @@ func fakeClaude(mode string) int {
 		record(string(b))
 		fmt.Print(`{"type":"result","subtype":"success","is_error":false,"result":"Привет!","usage":{"input_tokens":3,"cache_creation_input_tokens":20,"cache_read_input_tokens":100,"output_tokens":7}}`)
 		return 0
+	case "stream":
+		b, _ := json.Marshal(map[string]any{"args": os.Args[1:], "stdin": string(stdin)})
+		record(string(b))
+		fmt.Println(`{"type":"system","subtype":"init"}`)
+		fmt.Println(`{"type":"assistant","message":{"content":[{"type":"text","text":"48213"}]}}`)
+		fmt.Println(`{"type":"result","subtype":"success","is_error":false,"result":"48213","usage":{"input_tokens":30,"output_tokens":2}}`)
+		return 0
 	case "limit":
 		fmt.Print(`{"type":"result","subtype":"success","is_error":true,"result":"Claude AI usage limit reached. Your limit will reset at 5pm."}`)
 		return 1
@@ -514,12 +521,57 @@ func TestEffortIsAnArgument(t *testing.T) {
 	}
 }
 
-// The worker's prompt is text: a request with a picture is refused before
-// claude starts, so the router tries the next model (ADR-0120).
-func TestPicturesAreRefused(t *testing.T) {
-	c, rec := fake(t, "ok")
-	msgs := []provider.Message{{Role: provider.RoleUser, Content: "what is on it?", Images: []provider.Image{{MIME: "image/png", Data: []byte{1}}}}}
-	_, err := c.Chat(context.Background(), provider.ChatRequest{Model: "haiku", Messages: msgs})
+// A picture goes as an image block of one stream-json user message, and
+// the answer is read from the stream's result line (ADR-0123).
+func TestAPictureGoesAsAnImageBlock(t *testing.T) {
+	c, rec := fake(t, "stream")
+	msgs := []provider.Message{{Role: provider.RoleSystem, Content: "look"},
+		{Role: provider.RoleUser, Content: "what is on it?", Images: []provider.Image{{MIME: "image/png", Data: []byte{1, 2, 3}}}}}
+	resp, err := c.Chat(context.Background(), provider.ChatRequest{Model: "haiku", Messages: msgs})
+	if err != nil || resp.Message.Content != "48213" || resp.Usage.OutputTokens != 2 {
+		t.Fatalf("%+v, %v", resp, err)
+	}
+	b, _ := os.ReadFile(rec)
+	var got struct {
+		Args  []string `json:"args"`
+		Stdin string   `json:"stdin"`
+	}
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	args := strings.Join(got.Args, " ")
+	if !strings.Contains(args, "--input-format stream-json --output-format stream-json --verbose") || strings.Contains(args, "--mcp-config") {
+		t.Fatalf("args %q", args)
+	}
+	var in struct {
+		Type    string `json:"type"`
+		Message struct {
+			Role    string `json:"role"`
+			Content []struct {
+				Type   string `json:"type"`
+				Text   string `json:"text"`
+				Source struct {
+					Type, MediaType, Data string
+				} `json:"source"`
+			} `json:"content"`
+		} `json:"message"`
+	}
+	if err := json.Unmarshal([]byte(got.Stdin), &in); err != nil || in.Type != "user" || len(in.Message.Content) != 2 {
+		t.Fatalf("stdin %q, %v", got.Stdin, err)
+	}
+	text, img := in.Message.Content[0], in.Message.Content[1]
+	if text.Type != "text" || !strings.Contains(text.Text, "what is on it?") || img.Type != "image" || img.Source.Data != "AQID" {
+		t.Fatalf("content %+v", in.Message.Content)
+	}
+}
+
+// A picture never rides with tools: file.look's call has none.
+func TestAPictureWithToolsIsRefused(t *testing.T) {
+	c, rec := fake(t, "stream")
+	msgs := []provider.Message{{Role: provider.RoleUser, Content: "q", Images: []provider.Image{{MIME: "image/png", Data: []byte{1}}}}}
+	exec := func(context.Context, provider.ToolCall) (string, error) { return "", nil }
+	_, err := c.Chat(context.Background(), provider.ChatRequest{Model: "haiku", Messages: msgs,
+		Tools: []provider.Tool{{Name: "x", InputSchema: json.RawMessage(`{"type":"object"}`)}}, Exec: exec})
 	if kind(t, err) != provider.KindBadRequest {
 		t.Fatalf("err = %v", err)
 	}

@@ -44,9 +44,14 @@ type Scenario struct {
 	Vision []string `yaml:"vision"`
 	// VisionOff takes the vision model out of the scripted node, so the agent
 	// is not offered file.look and cannot look at a picture.
-	VisionOff bool     `yaml:"vision_off"`
-	Pages     []Page   `yaml:"pages"`
-	Modules   []Module `yaml:"modules"`
+	VisionOff bool `yaml:"vision_off"`
+	// VisionFromChat drops the vision model and purpose and marks the
+	// scripted chat model as one that reads pictures, so pictures go to the
+	// chat model, as on a node whose only model is multimodal (ADR-0123).
+	// Its look at a picture is answered from Vision, not the script.
+	VisionFromChat bool     `yaml:"vision_from_chat"`
+	Pages          []Page   `yaml:"pages"`
+	Modules        []Module `yaml:"modules"`
 	// Config is the settings the owner wrote for modules, by short name, in the
 	// node's ganglion.yaml before it starts.
 	Config map[string]map[string]any `yaml:"config"`
@@ -384,15 +389,15 @@ func (s Scenario) checkMCP() error {
 func (s Scenario) checkModel() error {
 	switch s.Model {
 	case "":
-		if len(s.Script) > 0 || len(s.Review) > 0 || len(s.Vision) > 0 || s.VisionOff {
-			return errors.New("script, review, vision and vision_off need model: scripted")
+		if len(s.Script) > 0 || len(s.Review) > 0 || len(s.Vision) > 0 || s.VisionOff || s.VisionFromChat {
+			return errors.New("script, review, vision, vision_off and vision_from_chat need model: scripted")
 		}
 	case ModelScripted:
 		if len(s.Script) == 0 {
 			return errors.New("model: scripted needs a script")
 		}
-		if s.VisionOff && len(s.Vision) > 0 {
-			return errors.New("vision answers need the vision model: not vision_off")
+		if err := s.checkVision(); err != nil {
+			return err
 		}
 		for i, st := range s.Script {
 			if (st.Say == "") == (st.Tool == "") {
@@ -404,6 +409,17 @@ func (s Scenario) checkModel() error {
 		}
 	default:
 		return fmt.Errorf("model %q", s.Model)
+	}
+	return nil
+}
+
+// checkVision checks the scripted node's vision settings agree.
+func (s Scenario) checkVision() error {
+	switch {
+	case s.VisionOff && s.VisionFromChat:
+		return errors.New("vision_off and vision_from_chat exclude each other")
+	case s.VisionOff && len(s.Vision) > 0:
+		return errors.New("vision answers need the vision model: not vision_off")
 	}
 	return nil
 }

@@ -42,8 +42,8 @@ func TestPurposesAndDefaults(t *testing.T) {
 	}
 }
 
-// The vision purpose takes only models tagged vision, over an openai
-// provider: the claude CLI worker passes no picture (ADR-0120).
+// The vision purpose takes only models tagged vision (ADR-0120), of
+// either provider type (ADR-0123).
 func TestVisionPurpose(t *testing.T) {
 	seeing := strings.Replace(models, "context: 1048576,", "context: 1048576, vision: true,", 1)
 	f, err := settings.Parse([]byte(seeing + "    vision: [{model: flash}]\n"))
@@ -51,8 +51,7 @@ func TestVisionPurpose(t *testing.T) {
 		t.Fatalf("vision: %v, %+v", err, f.Models.Purposes)
 	}
 	for name, c := range map[string]struct{ src, want string }{
-		"no tag":     {models + "    vision: [{model: flash}]\n", `models.purposes.vision[0].model: model "flash" does not read pictures`},
-		"claude cli": {strings.Replace(models, "tools: true, context: 200000}", "tools: true, context: 200000, vision: true}", 1) + "    vision: [{model: sonnet}]\n", `provider "claude" (claude-cli) cannot send a picture`},
+		"no tag": {models + "    vision: [{model: flash}]\n", `models.purposes.vision[0].model: model "flash" does not read pictures`},
 	} {
 		if _, err := settings.Parse([]byte(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v; want %q", name, err, c.want)
@@ -229,5 +228,28 @@ func TestMemoryPurposeFallsBackToCheckThenChat(t *testing.T) {
 	}
 	if got := f.Models.RouterPurposes()[router.PurposeMemory]; len(got) != 1 || got[0].Model != "flash" {
 		t.Fatalf("memory's own list: %+v", got)
+	}
+}
+
+// Without its own list, vision takes chat's models tagged vision, in
+// chat's order, claude-cli included; with none of them it has no list and
+// pictures stay off (ADR-0123).
+func TestVisionFallsBackToChatsSeeingModels(t *testing.T) {
+	seeing := strings.Replace(models, "{id: haiku, provider: claude, name: haiku, tools: true, context: 200000}",
+		"{id: haiku, provider: claude, name: haiku, tools: true, context: 200000, vision: true}", 1)
+	f, err := settings.Parse([]byte(seeing))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := f.Models.RouterPurposes()[router.PurposeVision]
+	if len(got) != 1 || got[0].Model != "haiku" || !f.Models.VisionOn() {
+		t.Fatalf("vision = %+v", got)
+	}
+	if _, ok := f.Models.Purposes[router.PurposeVision]; ok {
+		t.Fatal("the fallback was written into the file's purposes")
+	}
+	claude := strings.Replace(models, "tools: true, context: 200000}", "tools: true, context: 200000, vision: true}", 1) + "    vision: [{model: sonnet}]\n"
+	if f, err := settings.Parse([]byte(claude)); err != nil || f.Models.RouterPurposes()[router.PurposeVision][0].Model != "sonnet" {
+		t.Fatalf("a claude-cli vision model: %v", err)
 	}
 }

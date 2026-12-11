@@ -1,6 +1,6 @@
 # ADR-0120: A sent picture is read by a vision model through a tool, not put into the chat history
 
-- **Status:** Accepted
+- **Status:** Accepted; superseded in part by [ADR-0123](0123-pictures-go-to-the-chat-model-when-it-sees-them-the-claude-cli-included.md) (vision falls back to chat's models that see; the claude CLI worker sends a picture)
 - **Date:** 2026-12-05
 - **Deciders:** Igor Artasevych
 - **Spec:** [7.18](../spec.md#718-files-sent-to-the-agent) (R-FILE-1…6), [7.3](../spec.md#73-model-router) (R-RTR-1, R-RTR-4, R-RTR-6), [7.6](../spec.md#76-action-policies-and-risk-classes) (R-POL-6), [14](../spec.md#14-not-now); [ADR-0020](0020-neutral-history-as-conversation-state.md), [ADR-0060](0060-models-by-purpose.md), [ADR-0119](0119-fetch-a-sent-file-when-the-agent-opens-it-and-keep-it-in-a-store-with-a-ttl.md); [#86](https://github.com/igorrius/ganglion/issues/86)
