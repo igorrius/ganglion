@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
+name: file-photo-look-chat-model
+why: A node whose only model is multimodal (its chat model marked vision, no vision purpose) must still look at a photo, through that chat model, with the picture in a call of its own; a fallback that is lost leaves the agent blind (R-RTR-6, R-FILE-7, ADR-0123).
+covers:
+  - settings/models.go
+  - vision/**
+  - tool/builtin/file_look.go
+  - agent/files.go
+  - provider/openai/client.go
+model: scripted
+vision_from_chat: true
+vision:
+  - "The meter reads 04512 kWh (marker 8817)."
+script:
+  - {tool: file.look, args: '{"id":"$FILE","question":"What is the reading on the meter?"}'}
+  - {say: "The meter shows 04512 kWh (marker 8818)."}
+steps:
+  - send: {kind: photo, name: meter.jpg, file: files/meter.jpg, caption: "What does this meter show?"}
+  - facts:
+      journal:
+        - {tool: file.look, decision: allowed, result_contains: "marker 8817", count: 1}
+      reply: {contains: "marker 8818"}
+      looks: 1
+      tainted: true
+      downloads: 1

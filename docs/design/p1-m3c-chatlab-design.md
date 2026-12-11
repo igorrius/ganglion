@@ -215,7 +215,10 @@ as the R38 attempt showed. Two means, both **call**:
   URL part gets "NO IMAGE IN THE REQUEST", so a fact on the answer catches it.
   The fact `looks: n` counts the calls to it. `vision_off: true` removes the
   model and the purpose, so the agent is not offered `file.look` and its note
-  says it cannot look at pictures.
+  says it cannot look at pictures. `vision_from_chat: true` removes them too
+  but marks the scripted chat model `vision`, so the purpose falls back to it
+  (ADR-0123); its calls that carry a picture are answered from `vision:`,
+  not the script, and `looks` counts them.
 
 **A scenario must be able to fail.** Each scenario states in `why` the bug it
 guards against. The plan proves the runner on seeded faults (section 8).

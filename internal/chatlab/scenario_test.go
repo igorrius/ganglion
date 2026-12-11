@@ -138,6 +138,8 @@ func TestLoadScenarioRefuses(t *testing.T) {
 		{"vision without scripted", "name: x\nwhy: y\nvision: [a]\n" + ok, "vision"},
 		{"vision_off without scripted", "name: x\nwhy: y\nvision_off: true\n" + ok, "vision"},
 		{"vision answers with vision_off", "name: x\nwhy: y\nmodel: scripted\nscript: [{say: a}]\nvision: [a]\nvision_off: true\nsteps:\n  - facts: {questions: 1}\n", "vision"},
+		{"vision_from_chat without scripted", "name: x\nwhy: y\nvision_from_chat: true\n" + ok, "vision_from_chat"},
+		{"vision_off with vision_from_chat", "name: x\nwhy: y\nmodel: scripted\nscript: [{say: a}]\nvision_off: true\nvision_from_chat: true\nsteps:\n  - facts: {questions: 1}\n", "exclude"},
 		{"looks of a real model", "name: x\nwhy: y\nsteps:\n  - facts: {looks: 1}\n", "looks"},
 		{"reply to nothing", "name: x\nwhy: y\nsteps:\n  - reply: {to: '', say: more?}\n  - judge: holds\n", "reply"},
 		{"reply saying nothing", "name: x\nwhy: y\nsteps:\n  - reply: {to: apples}\n  - judge: holds\n", "reply"},

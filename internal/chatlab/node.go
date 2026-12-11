@@ -358,7 +358,7 @@ func scriptedModel(owner *program, s Scenario, write func(Writing)) (settings.Mo
 		if r.Model == guard {
 			return providertest.Answer{Text: `{"ok":true,"reason":""}`}
 		}
-		if r.Model == LabVisionModel {
+		if r.Model == LabVisionModel || (r.Model == ModelScripted && carriesImage(r)) {
 			return look(r)
 		}
 		if r.Model == reviewer {
@@ -403,11 +403,21 @@ func scriptedModel(owner *program, s Scenario, write func(Writing)) (settings.Mo
 			router.PurposeMemory:    {{Model: reviewer}},
 		},
 	}
-	if !s.VisionOff {
+	return withVision(models, s, provider), map[string]string{provider: key}, fake
+}
+
+// withVision gives the scripted node its vision model and purpose; with
+// vision_from_chat the chat model sees instead and the purpose falls back
+// to it (ADR-0123); with vision_off nothing sees.
+func withVision(models settings.Models, s Scenario, provider string) settings.Models {
+	switch {
+	case s.VisionFromChat:
+		models.Models[0].Vision = true
+	case !s.VisionOff:
 		models.Models = append(models.Models, settings.ModelDef{ID: LabVisionModel, Provider: provider, Name: LabVisionModel, Vision: true, Context: 200_000})
 		models.Purposes[router.PurposeVision] = []settings.Choice{{Model: LabVisionModel}}
 	}
-	return models, map[string]string{provider: key}, fake
+	return models
 }
 
 // LabVisionModel is the id of the scripted node's vision model.

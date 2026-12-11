@@ -123,8 +123,9 @@ models:
   # medium or high (an openai provider) and also xhigh or max (claude-cli).
   # check, compact and translate use chat's list when they have none of
   # their own; memory (the memory review) uses check's; code has no fallback.
-  # vision looks at pictures sent to the agent: only vision: true models of an
-  # openai provider; without it the agent says it cannot see pictures.
+  # vision looks at pictures sent to the agent: only vision: true models;
+  # without it, chat's models marked vision: true, and with none of those the
+  # agent says it cannot see pictures.
   purposes:
     chat:    [{model: sonnet, effort: medium}, {model: haiku}]
     check:   [{model: haiku, effort: low}, {model: sonnet, effort: low}]

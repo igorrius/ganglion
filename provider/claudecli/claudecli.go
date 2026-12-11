@@ -14,6 +14,7 @@ package claudecli
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -175,8 +176,9 @@ func (c *Client) Chat(ctx context.Context, req provider.ChatRequest) (provider.C
 	if len(req.Tools) > 0 && req.Exec == nil {
 		return provider.ChatResponse{}, c.fail(provider.KindBadRequest, "tools without an executor")
 	}
-	if hasImages(req.Messages) {
-		return provider.ChatResponse{}, c.fail(provider.KindBadRequest, "the claude CLI worker passes no pictures")
+	images := pictures(req.Messages)
+	if len(images) > 0 && len(req.Tools) > 0 {
+		return provider.ChatResponse{}, c.fail(provider.KindBadRequest, "pictures go in a call without tools")
 	}
 	release, err := c.acquire(ctx, len(req.Tools) > 0)
 	if err != nil {
@@ -198,7 +200,19 @@ func (c *Client) Chat(ctx context.Context, req provider.ChatRequest) (provider.C
 	if req.Effort != "" {
 		args = append(args, "--effort", string(req.Effort))
 	}
-	args = append(args, "--output-format", "json", "--no-session-persistence", "--tools", "", "--strict-mcp-config")
+	stdin := transcript
+	if len(images) > 0 {
+		// A picture goes as an image block of one user message: only the
+		// stream-json input takes one, and it wants stream-json output
+		// (ADR-0123). Such a call has no tools and no history (file.look).
+		if stdin, err = imageInput(transcript, images); err != nil {
+			return provider.ChatResponse{}, c.fail(provider.KindBadRequest, "pictures: "+err.Error())
+		}
+		args = append(args, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose")
+	} else {
+		args = append(args, "--output-format", "json")
+	}
+	args = append(args, "--no-session-persistence", "--tools", "", "--strict-mcp-config")
 	if len(req.Tools) > 0 {
 		b, err := c.bridge(ctx, dir, req)
 		if err != nil {
@@ -208,7 +222,7 @@ func (c *Client) Chat(ctx context.Context, req provider.ChatRequest) (provider.C
 		args = append(args, b.args()...)
 	}
 	args = append(args, "--setting-sources", "", "--system-prompt-file", systemFile)
-	stdout, stderr, runErr := c.run(ctx, dir, args, transcript)
+	stdout, stderr, runErr := c.run(ctx, dir, args, stdin)
 	return c.result(ctx, stdout, stderr, runErr)
 }
 
@@ -330,7 +344,7 @@ func (c *Client) result(ctx context.Context, stdout, stderr bytes.Buffer, runErr
 		return provider.ChatResponse{}, c.fail(provider.KindUnavailable, "claude not found: "+c.command)
 	}
 	var r result
-	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
+	if err := json.Unmarshal(resultLine(stdout.Bytes()), &r); err != nil {
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" && runErr != nil {
 			msg = runErr.Error()
@@ -393,13 +407,54 @@ func (l *limited) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// hasImages reports whether a message carries a picture, which the worker
-// cannot pass: its prompt is text (ADR-0120).
-func hasImages(msgs []provider.Message) bool {
+// pictures are the images of the request's messages.
+func pictures(msgs []provider.Message) []provider.Image {
+	var out []provider.Image
 	for _, m := range msgs {
-		if len(m.Images) > 0 {
-			return true
+		out = append(out, m.Images...)
+	}
+	return out
+}
+
+// imageInput is the stream-json input of a call with pictures: one user
+// message whose content is the transcript as text, then each picture as a
+// base64 image block, on one line.
+func imageInput(transcript string, images []provider.Image) (string, error) {
+	type source struct {
+		Type      string `json:"type"`
+		MediaType string `json:"media_type"`
+		Data      string `json:"data"`
+	}
+	type block struct {
+		Type   string  `json:"type"`
+		Text   string  `json:"text,omitempty"`
+		Source *source `json:"source,omitempty"`
+	}
+	content := []block{{Type: "text", Text: transcript}}
+	for _, img := range images {
+		content = append(content, block{Type: "image", Source: &source{Type: "base64", MediaType: img.MIME, Data: base64.StdEncoding.EncodeToString(img.Data)}})
+	}
+	b, err := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}})
+	if err != nil {
+		return "", err
+	}
+	return string(b) + "\n", nil
+}
+
+// resultLine is the result object of the CLI's output: all of it in json
+// output, the last line of type "result" in stream-json output.
+func resultLine(out []byte) []byte {
+	lines := bytes.Split(bytes.TrimSpace(out), []byte("\n"))
+	if len(lines) < 2 {
+		return out
+	}
+	for _, line := range slices.Backward(lines) {
+		var head struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(line, &head) == nil && head.Type == "result" {
+			return line
 		}
 	}
-	return false
+	return out
 }

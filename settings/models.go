@@ -97,7 +97,8 @@ func (m Models) RouterModels() []router.Model {
 
 // RouterPurposes returns each purpose's list; check, compact and
 // translate fall back to chat's list, memory to check's (and so to chat's),
-// code and vision have no fallback (ruling 2; R-RTR-6, ADR-0120).
+// code has no fallback; vision takes chat's models that read pictures
+// (ruling 2; R-RTR-6, ADR-0120, ADR-0123).
 func (m Models) RouterPurposes() map[router.Purpose][]router.Choice {
 	out := map[router.Purpose][]router.Choice{}
 	for p, list := range m.Purposes {
@@ -106,6 +107,11 @@ func (m Models) RouterPurposes() map[router.Purpose][]router.Choice {
 	for _, p := range []router.Purpose{router.PurposeCheck, router.PurposeCompact, router.PurposeTranslate} {
 		if _, ok := out[p]; !ok {
 			out[p] = out[router.PurposeChat]
+		}
+	}
+	if _, ok := out[router.PurposeVision]; !ok {
+		if seeing := m.seeing(out[router.PurposeChat]); len(seeing) > 0 {
+			out[router.PurposeVision] = seeing
 		}
 	}
 	if _, ok := out[router.PurposeMemory]; !ok {
@@ -307,22 +313,36 @@ func checkChoice(at string, p router.Purpose, c Choice, owners map[string]owner)
 	return nil
 }
 
-// checkVision checks that a choice of the vision purpose is a model that
-// reads pictures, over a provider that can send one (ADR-0120): the claude
-// CLI worker passes text only.
+// checkVision checks that a choice the vision purpose lists is a model
+// that reads pictures (ADR-0120). Both provider types send one: the claude
+// CLI worker as an image block of its stream-json input (ADR-0123).
 func checkVision(at string, c Choice, o owner) error {
-	switch {
-	case !o.vision:
+	if !o.vision {
 		return pathError(at+".model", fmt.Sprintf("model %q does not read pictures; mark it vision: true or list another", c.Model))
-	case o.typ != TypeOpenAI:
-		return pathError(at+".model", fmt.Sprintf("provider %q (%s) cannot send a picture; list a model of an openai provider", o.name, o.typ))
 	}
 	return nil
 }
 
-// VisionOn reports whether the vision purpose lists a model, so file.look
-// is offered (ADR-0120). It has no default.
-func (m Models) VisionOn() bool { return len(m.Purposes[router.PurposeVision]) > 0 }
+// seeing are the choices of list whose model reads pictures, in order:
+// vision's list when the file sets none (ADR-0123).
+func (m Models) seeing(list []router.Choice) []router.Choice {
+	vision := map[string]bool{}
+	for _, d := range m.Models {
+		vision[d.ID] = d.Vision
+	}
+	var out []router.Choice
+	for _, c := range list {
+		if vision[c.Model] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// VisionOn reports whether a model may look at pictures, so file.look is
+// offered: one the vision purpose lists, or else a chat model marked
+// vision (ADR-0120, ADR-0123).
+func (m Models) VisionOn() bool { return len(m.RouterPurposes()[router.PurposeVision]) > 0 }
 
 // orList is "a, b or c".
 func orList(es []router.Effort) string {

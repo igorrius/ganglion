@@ -109,14 +109,15 @@ func (n *Node) deleted() int {
 	return c
 }
 
-// looks is how many calls the scripted vision model has had; 0 for a real model.
+// looks is how many looks at a picture the scripted node had: calls to its
+// vision model, or to its chat model with a picture; 0 for a real model.
 func (n *Node) looks() int {
 	if n.scripted == nil {
 		return 0
 	}
 	c := 0
 	for _, r := range n.scripted.Requests() {
-		if r.Model == LabVisionModel {
+		if r.Model == LabVisionModel || (r.Model == ModelScripted && carriesImage(r)) {
 			c++
 		}
 	}
