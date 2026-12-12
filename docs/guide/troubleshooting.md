@@ -42,9 +42,14 @@ Each entry reads: what you see, why, and what to do. When in doubt, send `/statu
 **Cause:** The time zone default is `Europe/Kyiv`.
 **Fix:** Set `node.tz` to your IANA zone, for example `America/New_York`, and restart.
 
+## Web search fails with a bot check
+
+**Cause:** The node has no search key, so it searches DuckDuckGo without one, and DuckDuckGo answered with a bot check instead of results. This can happen at any time; the key-free search is unreliable.
+**Fix:** Give the node a Brave Search API key. Ask the agent to set the search key and enter it on the card it sends, or run `ganglion secret set BRAVE_API_KEY` on the host. Either works from the next search, without a restart. See [Tools and safety](using/tools-and-safety.md#web).
+
 ## My settings do not apply
 
-**Cause:** Only the module list changes live. Everything else, including values from `store:`, is read at start.
+**Cause:** Only the module list changes live. Everything else, including values from `store:`, is read at start. The one exception is a web search key stored while the node has none.
 **Fix:** Send `/restart`, or restart the process or container.
 
 ## `/restart` just stops the node

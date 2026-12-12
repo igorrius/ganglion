@@ -108,3 +108,43 @@ func TestDuckDuckGoBotCheckIsBlocked(t *testing.T) {
 		t.Fatalf("err = %v, want ErrBlocked", err)
 	}
 }
+
+// freeSearch is a key-free backend that records that it was asked.
+type freeSearch struct{ asked int }
+
+func (f *freeSearch) Search(context.Context, string, int) ([]web.Hit, error) {
+	f.asked++
+	return nil, web.ErrBlocked
+}
+
+func TestAutoReadsTheKeyAtEachSearch(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Header.Get("X-Subscription-Token"))
+		_, _ = w.Write([]byte(`{"web":{"results":[{"title":"T","url":"https://a.example/","description":"d"}]}}`))
+	}))
+	defer srv.Close()
+	key, keyErr := "", error(nil)
+	free := &freeSearch{}
+	s := web.NewAuto(func() (string, error) { return key, keyErr }, free, web.WithSearchBase(srv.URL), web.WithSearchClient(srv.Client()))
+	ctx := context.Background()
+	if _, err := s.Search(ctx, "x", 3); !errors.Is(err, web.ErrBlocked) || free.asked != 1 {
+		t.Fatalf("without a key: err = %v, free asked %d times", err, free.asked)
+	}
+	key = braveKey // the owner stored a key while the node runs
+	if hits, err := s.Search(ctx, "x", 3); err != nil || len(hits) != 1 || free.asked != 1 || len(got) != 1 || got[0] != braveKey {
+		t.Fatalf("with a key: hits = %v, err = %v, free asked %d, tokens %v", hits, err, free.asked, got)
+	}
+	keyErr = errors.New("vault: the store is locked")
+	if _, err := s.Search(ctx, "x", 3); !errors.Is(err, web.ErrBlocked) || free.asked != 2 {
+		t.Fatalf("an unreadable key: err = %v, free asked %d times", err, free.asked)
+	}
+}
+
+func TestBlockedNamesTheRemedy(t *testing.T) {
+	for _, want := range []string{"unreliable", "secret.request", "BRAVE_API_KEY"} {
+		if !strings.Contains(web.ErrBlocked.Error(), want) {
+			t.Errorf("ErrBlocked does not say %q: %v", want, web.ErrBlocked)
+		}
+	}
+}

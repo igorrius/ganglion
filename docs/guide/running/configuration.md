@@ -74,7 +74,7 @@ telegram:
 | `limits.daily_turns` | `300` | Turns per person per day. |
 | `limits.daily_tokens` | `1000000` | Tokens per person per day. |
 | `search.mode` | `auto` | `auto` uses Brave when a key is set and DuckDuckGo otherwise; `off` gives the agent none. |
-| `search.brave_key` | `env:BRAVE_API_KEY` | Key for Brave search. Without one, DuckDuckGo is used. |
+| `search.brave_key` | `env:BRAVE_API_KEY` | Key for Brave search. When it is not set at start, the node looks for a stored secret of the same name (`BRAVE_API_KEY`) at each search, so a key you enter from the chat works at once. Without any key, DuckDuckGo is used, which is unreliable: see [Tools and safety](../using/tools-and-safety.md#web). |
 
 A `0` or `off` in a limit turns that one off. `limits: off` turns all of them off.
 
