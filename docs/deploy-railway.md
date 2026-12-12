@@ -91,8 +91,13 @@ the provider at deploy time, with the owner:
    container cannot ask its cgroup to reclaim it (`/sys/fs/cgroup` is
    read-only), so the builder advises the kernel to drop the toolchain's
    cached pages when a build ends.
-6. **Restart policy:** "on failure". The node exits with code 75 for
-   `/restart`, and the platform starts it again.
+6. **Restart policy:** "always". The node exits with code 75 for
+   `/restart` and `/update install`, and the platform starts it again.
+   "On failure" is not enough: Railway counts every such exit against
+   its retry limit (10 by default) for the life of a deployment, so after
+   the tenth restart or update the container stays down and the
+   deployment shows as crashed (seen on 2026-12-12). A redeploy resets
+   the count.
 7. **Region and size:** the same region as the current bot; nothing here needs
    more than the plan's CPU.
 

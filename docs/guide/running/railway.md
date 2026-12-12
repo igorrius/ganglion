@@ -27,7 +27,7 @@ The image is about 1.2 GB, mostly the Rust toolchain. It runs as the user `gangl
 
    A sealed variable resolves to an empty value when another variable refers to it, so set those by value.
 5. **Memory:** give the service about 1 GB while module builds run. Set `node.memory_limit` in the file (for example `100MiB`) to cap the node itself. Builds are separate processes outside that limit.
-6. **Restart policy:** "on failure". The node exits with code 75 for `/restart` and the platform starts it again.
+6. **Restart policy:** "always". The node exits with code 75 for `/restart` and `/update install`, and the platform starts it again. Do not use "on failure": Railway counts each of those exits against its retry limit (10 by default) for as long as the deployment lives, and after the tenth the node stays down and the deployment shows as crashed. If that has happened, redeploy the service: a new deployment starts the count again.
 
 `railway ssh` needs an SSH key registered in your Railway account (`railway ssh keys add`).
 
