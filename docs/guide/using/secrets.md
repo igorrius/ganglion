@@ -16,7 +16,7 @@ Some things your node needs are secrets: a module's API key, a Wi-Fi password, t
 4. Copy the line and paste it into the chat with the bot, as a message of its own: no other text, no file, not forwarded.
 5. The bot deletes your message, opens the line and stores the value in the node's encrypted store. The card turns into one line: `<NAME>` is set, with the time. The agent is told that it is set, never what it is.
 
-A module reads the new value the next time it asks for it. Nothing restarts. The node's own secrets (a `store:<NAME>` in its file, such as a model key) are read at start: restart the node with `/restart` after setting one.
+A module reads the new value the next time it asks for it. Nothing restarts. The node's own secrets (a `store:<NAME>` in its file, such as a model key) are read at start: restart the node with `/restart` after setting one. The web search key is the exception: while the node has no key from its environment, it looks for the stored `BRAVE_API_KEY` at each search, so it works at once (see [Tools and safety](tools-and-safety.md#web)).
 
 ## Rules of the link
 

@@ -24,13 +24,18 @@ func NewBrave(key string, opts ...SearchOption) *Brave {
 
 // Search implements Searcher.
 func (b *Brave) Search(ctx context.Context, q string, n int) ([]Hit, error) {
+	return b.search(ctx, b.key, q, n)
+}
+
+// search asks Brave with key.
+func (b *Brave) search(ctx context.Context, key, q string, n int) ([]Hit, error) {
 	u := b.o.base + "/res/v1/web/search?" + url.Values{"q": {q}, "count": {strconv.Itoa(n)}}.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, ErrSearch
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("X-Subscription-Token", b.key)
+	req.Header.Set("X-Subscription-Token", key)
 	resp, err := b.o.client.Do(req)
 	if err != nil {
 		return nil, ErrSearch

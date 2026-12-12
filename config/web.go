@@ -16,6 +16,8 @@ import (
 	"github.com/igorrius/ganglion/router"
 	"github.com/igorrius/ganglion/runner"
 	"github.com/igorrius/ganglion/sandbox"
+	"github.com/igorrius/ganglion/secrets"
+	"github.com/igorrius/ganglion/secrets/vault"
 	"github.com/igorrius/ganglion/settings"
 	"github.com/igorrius/ganglion/tool"
 	"github.com/igorrius/ganglion/tool/builtin"
@@ -87,6 +89,17 @@ func BraveSearch() do.Provider[web.Searcher] {
 	}
 }
 
+// StoredKeySearch provides the search of a node started without a key:
+// Brave while the node's store holds the secret agent.search.brave_key
+// names, read at each search, and DuckDuckGo otherwise (ADR-0125).
+func StoredKeySearch() do.Provider[web.Searcher] {
+	return func(i do.Injector) (web.Searcher, error) {
+		name := do.MustInvoke[Bootstrap](i).Settings.Agent.Search.BraveKey.Name()
+		store := do.MustInvoke[*vault.Vault](i).Source(secrets.ScopeNode)
+		return web.NewAuto(func() (string, error) { return store.Secret(name) }, do.MustInvokeNamed[web.Searcher](i, searchDuckDuckGo)), nil
+	}
+}
+
 // DuckDuckGoSearch provides the key-free backend.
 func DuckDuckGoSearch() do.Provider[web.Searcher] {
 	return func(do.Injector) (web.Searcher, error) { return web.NewDuckDuckGo(), nil }
@@ -99,8 +112,9 @@ type Reading struct {
 	Tools []tool.Handler
 }
 
-// Read provides the reading tools. The search backend is Brave with a key,
-// DuckDuckGo without one; agent.search.mode: off leaves web.search out.
+// Read provides the reading tools. The search backend is Brave with a key
+// read at start, else the one that looks for the key in the store at each
+// search; agent.search.mode: off leaves web.search out.
 func Read() do.Provider[Reading] {
 	return func(i do.Injector) (Reading, error) {
 		b := do.MustInvoke[Bootstrap](i)
@@ -112,7 +126,7 @@ func Read() do.Provider[Reading] {
 		if b.Agent.SearchOff {
 			return Reading{Tools: tools}, nil
 		}
-		backend := searchDuckDuckGo
+		backend := searchStoredKey
 		if b.Agent.BraveKey != "" {
 			backend = searchBrave
 		}

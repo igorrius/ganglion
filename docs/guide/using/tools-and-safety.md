@@ -6,7 +6,13 @@ Only the admin's private chat gets tools. Group members get plain conversation.
 
 ## Web
 
-- **Search.** Uses Brave if you set `agent.search.brave_key`, DuckDuckGo otherwise. Set `agent.search.mode: off` to give the agent no search.
+- **Search.** Uses Brave when it has a key, DuckDuckGo otherwise. Set `agent.search.mode: off` to give the agent no search.
+- **Search without a key is unreliable.** DuckDuckGo sometimes answers with a bot check instead of results, and then the agent cannot search at all until it lets requests through again. For search you can rely on, get a [Brave Search API](https://brave.com/search/api/) key and give it to the node in one of these ways:
+    - from the chat: ask the agent to set the search key. It asks the node for the secret `BRAVE_API_KEY`, you get a card and enter the value as in [Entering a secret](secrets.md). It works from the next search, no restart;
+    - on the host: `ganglion secret set BRAVE_API_KEY`, which also works without a restart;
+    - in the environment: set `BRAVE_API_KEY` and restart.
+
+    If your file sets `agent.search.brave_key` to another name, use that name instead.
 - **Reading pages.** Only `http` and `https`, never private or local addresses, with size and time limits. A page you gave in your message, or one that came from search results, is read without asking. A page address the agent made up itself needs your approval.
 
 ## Files you send
