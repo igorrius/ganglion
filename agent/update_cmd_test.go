@@ -93,6 +93,54 @@ func TestUpdateStatusSaysWhatToSend(t *testing.T) {
 	}
 }
 
+func TestUpdateStatusSaysWhenTheImageLags(t *testing.T) {
+	const move = "Move the service to the image ghcr.io/igorrius/ganglion:0.2.1 (on Railway: the service's source image), then send /update again."
+	pdf := update.Lack{Program: "pdftotext", For: "reading PDFs"}
+	f := &fakeUpdater{status: newerStatus(t)}
+	e, _ := updateEnv(t, f)
+	say := func() string {
+		t.Helper()
+		out := e.turn(t, message(owner, "Igor", "/update"))
+		if len(out) != 1 {
+			t.Fatalf("%+v", out)
+		}
+		return out[0].Text
+	}
+	if got := say(); strings.Contains(got, "image") || strings.Contains(got, "lacks") {
+		t.Fatalf("a current image is not mentioned: %q", got)
+	}
+	f.status.ImageVersion, f.status.ImageBehind = "v0.1.0", true
+	if got := say(); !strings.HasSuffix(got, "⚠️ This node's image v0.1.0 is older than v0.2.1.\n"+move) {
+		t.Fatalf("older image: %q", got)
+	}
+	f.status.ImageVersion = ""
+	if got := say(); !strings.HasSuffix(got, "⚠️ This node's image is older than v0.2.1.\n"+move) {
+		t.Fatalf("unknown image: %q", got)
+	}
+	f.status.Lacks = []update.Lack{pdf}
+	if got := say(); !strings.HasSuffix(got, "older than v0.2.1. It lacks: pdftotext (reading PDFs).\n"+move) {
+		t.Fatalf("older and lacking: %q", got)
+	}
+	f.status.ImageBehind = false
+	if got := say(); !strings.HasSuffix(got, "\n\nIt lacks: pdftotext (reading PDFs).\n"+move) {
+		t.Fatalf("lacking only: %q", got)
+	}
+	f.status.Image = false
+	if got := say(); strings.Contains(got, "lacks") {
+		t.Fatalf("a node that knows no image says nothing of it: %q", got)
+	}
+}
+
+func TestUpdateRefusalForTheImageNamesIt(t *testing.T) {
+	v, _ := update.ParseVersion("v0.3.0")
+	f := &fakeUpdater{installErr: update.EnvError{Version: v, Need: 3, Image: 2}}
+	e, _ := updateEnv(t, f)
+	out := e.turn(t, message(owner, "Igor", "/update install v0.3.0"))
+	if len(out) != 1 || !strings.Contains(out[0].Text, "ghcr.io/igorrius/ganglion:0.3.0") || strings.Contains(out[0].Text, "{") {
+		t.Fatalf("%+v", out)
+	}
+}
+
 func TestUpdateDevBuildNamesTheImage(t *testing.T) {
 	f := &fakeUpdater{status: update.Status{Dev: true, Newest: release(t, "v0.3.0")}}
 	e, _ := updateEnv(t, f)

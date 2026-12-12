@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"log/slog"
+	"os/exec"
 
 	"github.com/igorrius/ganglion/agent"
 	"github.com/igorrius/ganglion/alert"
@@ -53,7 +54,8 @@ func UpdaterReleases() do.Provider[agent.Updater] {
 		dir, _ := update.DirFor(b.DB)
 		open := func() (*update.Store, error) { return do.Invoke[*update.Store](i) }
 		return update.NewUpdater(update.NewSource(ghfetch.New()), dir, open, buildinfo.Read().Version,
-			update.WithImage(b.ImageEnv > 0)), nil
+			update.WithImage(b.ImageEnv > 0), update.WithImageVersion(b.ImageVersion),
+			update.WithLacks(func() []update.Lack { return lackedPrograms(exec.LookPath, hostPrograms) })), nil
 	}
 }
 

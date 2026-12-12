@@ -1765,6 +1765,17 @@ other install paths are in section 14.
   it is and says why on stderr; the image's binary that is not older than
   the release runs the command itself (R-UPD-4)
   ([ADR-0096](adr/0096-host-commands-run-the-active-release.md)).
+- **R-UPD-10.** The node says when its image lags
+  ([ADR-0124](adr/0124-the-node-says-when-its-image-lags-and-a-new-image-package-raises-image-env.md)).
+  The image's binary passes its version to the release it starts
+  (`GANGLION_IMAGE_VERSION`); a release started without it reads its
+  image as older. `/update` and `/status` say, for a node in an image, that
+  the image is older than the running release, which programs the node
+  needs are missing and for what (`pdftotext`, `pdftoppm`), and the image
+  to move to (`ghcr.io/igorrius/ganglion:<running version>`). A release
+  whose image gains a package a release relies on raises `env` (R-UPD-1);
+  a test keeps the level and the image's packages in step, and a refusal
+  for `env` (R-UPD-3) names the image to move to.
 
 ### 7.16. Remote MCP servers
 

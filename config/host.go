@@ -99,13 +99,29 @@ func Janitor() do.Provider[*host.Janitor] {
 	}
 }
 
+// hostPrograms are the programs the node needs from its host, the one list
+// host.stats and the image check read (ADR-0124).
+var hostPrograms = []host.Program{
+	{Name: pdf.TextProgram, For: "reading PDFs", Install: pdf.Package},
+	{Name: pdf.RenderProgram, For: "looking at PDF pages", Install: pdf.Package},
+}
+
+// lackedPrograms are the programs of ps that look does not find.
+func lackedPrograms(look func(string) (string, error), ps []host.Program) []update.Lack {
+	var out []update.Lack
+	for _, p := range ps {
+		if _, err := look(p.Name); err != nil {
+			out = append(out, update.Lack{Program: p.Name, For: p.For})
+		}
+	}
+	return out
+}
+
 // Stats provides host.stats' reader over the node's places.
 func Stats() do.Provider[*host.Stats] {
 	return func(i do.Injector) (*host.Stats, error) {
 		b := do.MustInvoke[Bootstrap](i)
-		return host.NewStats(do.MustInvoke[[]host.Place](i), filepath.Dir(b.DB), host.WithPrograms(exec.LookPath,
-			host.Program{Name: pdf.TextProgram, For: "reading PDFs", Install: pdf.Package},
-			host.Program{Name: pdf.RenderProgram, For: "looking at PDF pages", Install: pdf.Package})), nil
+		return host.NewStats(do.MustInvoke[[]host.Place](i), filepath.Dir(b.DB), host.WithPrograms(exec.LookPath, hostPrograms...)), nil
 	}
 }
 

@@ -93,9 +93,15 @@ func ImageWins(image, active string) bool {
 // database: cmd provides this over SQLite.
 type MigrationsFunc func(ctx context.Context, path string) ([]string, error)
 
+// ImageVersionEnv is the environment variable the image's binary sets for
+// the release it starts: the image's own version, which the release cannot
+// know (ADR-0124). A release started without it is older than that rule.
+const ImageVersionEnv = "GANGLION_IMAGE_VERSION"
+
 // ExecFunc replaces the process with the binary at path, the same
-// arguments and environment. It returns only when that failed.
-type ExecFunc func(path string) error
+// arguments and the same environment with env, entries of "NAME=value",
+// set over it. It returns only when that failed.
+type ExecFunc func(path string, env []string) error
 
 // Launcher is the step at the start of `run` that moves the process onto
 // the active release or back (R-UPD-4, R-UPD-5).
@@ -106,6 +112,7 @@ type Launcher struct {
 	Image      string // this process's version (buildinfo)
 	Migrations MigrationsFunc
 	Exec       ExecFunc
+	Env        []string  // entries the executed release's environment gets (ImageVersionEnv)
 	Log        io.Writer // where a line goes that the owner of the host should see
 }
 
@@ -179,7 +186,7 @@ func (l Launcher) start(ctx context.Context, st State) (State, error) {
 		}
 		st = next
 	}
-	err := l.Exec(l.Store.BinaryPath(st.Active))
+	err := l.Exec(l.Store.BinaryPath(st.Active), l.Env)
 	if err == nil {
 		return st, errExeced // a real exec does not return; a test's stands in for it
 	}

@@ -3,7 +3,6 @@ package cmd
 import (
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/igorrius/ganglion/update"
@@ -29,14 +28,12 @@ func Dispatch(args []string, errOut io.Writer) {
 	if err != nil {
 		return
 	}
-	self, err := os.Executable()
+	self, err := selfPath()
 	if err != nil {
 		return
 	}
-	if resolved, err := filepath.EvalSymlinks(self); err == nil {
-		self = resolved
-	}
-	update.Dispatcher{Store: store, Self: self, Image: imageVersion(), UID: os.Geteuid(), Owner: fileOwner, Exec: execBinary, Log: errOut}.Dispatch()
+	update.Dispatcher{Store: store, Self: self, Image: imageVersion(), UID: os.Geteuid(), Owner: fileOwner,
+		Exec: execBinary, Env: imageEnv(os.Getenv), Log: errOut}.Dispatch()
 }
 
 // dbFromArgs is the database a command line names, the way its --db flag

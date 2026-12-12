@@ -13,6 +13,7 @@ import (
 type dispatchKit struct {
 	*kit
 	execs []string
+	envs  [][]string
 	log   bytes.Buffer
 	self  string
 	image string // the version of this binary, the image's
@@ -30,7 +31,11 @@ func newDispatchKit(t *testing.T) *dispatchKit {
 func (k *dispatchKit) dispatch() {
 	Dispatcher{Store: k.store, Self: k.self, Image: k.image, UID: k.uid, Log: &k.log,
 		Owner: func(string) (int, error) { return k.owner, nil },
-		Exec:  func(p string) error { k.execs = append(k.execs, p); return k.exec(p) }}.Dispatch()
+		Env:   []string{ImageVersionEnv + "=" + k.image},
+		Exec: func(p string, env []string) error {
+			k.execs, k.envs = append(k.execs, p), append(k.envs, env)
+			return k.exec(p)
+		}}.Dispatch()
 }
 
 func TestDispatchWithNoStateRunsOn(t *testing.T) {
@@ -50,6 +55,9 @@ func TestDispatchHandsTheCommandToTheActiveRelease(t *testing.T) {
 	k.dispatch()
 	if len(k.execs) != 1 || k.execs[0] != k.store.BinaryPath("v0.3.0") {
 		t.Fatalf("%v", k.execs)
+	}
+	if len(k.envs[0]) != 1 || k.envs[0][0] != "GANGLION_IMAGE_VERSION=v0.2.1" {
+		t.Fatalf("env %v", k.envs[0])
 	}
 	if !bytes.Equal(before, k.stateBytes()) {
 		t.Fatal("a dispatch changed the state")

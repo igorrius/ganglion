@@ -32,7 +32,8 @@ func (f *fakeSource) Get(_ context.Context, tag string) (Release, error) {
 	if f.getErr != nil {
 		return Release{}, f.getErr
 	}
-	return Release{Tag: tag}, nil
+	v, _ := ParseVersion(tag) // a tag that is no version stays zero, as the store reads it
+	return Release{Version: v, Tag: tag}, nil
 }
 
 func (f *fakeSource) Fetch(_ context.Context, r Release, dir, _ string) error {

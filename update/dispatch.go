@@ -20,6 +20,7 @@ type Dispatcher struct {
 	UID   int    // the user running the command
 	Owner OwnerFunc
 	Exec  ExecFunc
+	Env   []string  // entries the executed release's environment gets (ImageVersionEnv)
 	Log   io.Writer // where a line goes that the operator should see
 }
 
@@ -49,7 +50,7 @@ func (d Dispatcher) Dispatch() {
 		_, _ = fmt.Fprintf(d.Log, "ganglion: the node's release %s does not pass its check; running this binary: %v\n", st.Active, err)
 		return
 	}
-	if err := d.Exec(bin); err != nil {
+	if err := d.Exec(bin, d.Env); err != nil {
 		_, _ = fmt.Fprintf(d.Log, "ganglion: %s could not be started; running this binary: %v\n", st.Active, err)
 	}
 }

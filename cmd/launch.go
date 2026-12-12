@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/igorrius/ganglion/internal/buildinfo"
 	"github.com/igorrius/ganglion/sqlitedb"
@@ -26,6 +27,65 @@ func releasesDir(db string) (dir string, ok bool) {
 // imageVersion is this binary's version, which the launcher and the
 // dispatcher compare with the active release (ADR-0102); tests replace it.
 var imageVersion = func() string { return buildinfo.Read().Version }
+
+// selfPath is this process's executable, symlinks resolved.
+func selfPath() (string, error) {
+	self, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if resolved, err := filepath.EvalSymlinks(self); err == nil {
+		self = resolved
+	}
+	return self, nil
+}
+
+// handedImage is the version of the image's own binary as this process
+// sees it: what the image handed down in the environment when it started
+// this process as a release, else this binary's own version (ADR-0124).
+func handedImage(getenv func(string) string) string {
+	if v := getenv(update.ImageVersionEnv); v != "" {
+		return v
+	}
+	return imageVersion()
+}
+
+// imageEnv is the entry the image's binary adds to the environment of the
+// release it starts, so the release knows its image's version.
+func imageEnv(getenv func(string) string) []string {
+	return []string{update.ImageVersionEnv + "=" + handedImage(getenv)}
+}
+
+// runningImageVersion is the image's version for the node that starts now:
+// the one the image handed down; this binary's own when it is the image's
+// binary; "" when it is a stored release that no image told, which is an
+// image older than ADR-0124 (R-UPD-10).
+func runningImageVersion(db string, getenv func(string) string) string {
+	if v := getenv(update.ImageVersionEnv); v != "" {
+		return v
+	}
+	if self, err := selfPath(); err == nil && runsFromRelease(db, self) {
+		return ""
+	}
+	return imageVersion()
+}
+
+// runsFromRelease reports whether the executable self is a file under the
+// releases folder of the node whose database is db.
+func runsFromRelease(db, self string) bool {
+	dir, ok := releasesDir(db)
+	if !ok {
+		return false
+	}
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = resolved
+	}
+	rel, err := filepath.Rel(dir, self)
+	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
 
 // launch is the first step of `run`: it moves the process onto the active
 // release, or back to the previous one (R-UPD-4, R-UPD-5). It returns when
@@ -46,14 +106,12 @@ func runLauncher(ctx context.Context, dir, db string, errOut io.Writer) error {
 	if err != nil {
 		return err
 	}
-	self, err := os.Executable()
+	self, err := selfPath()
 	if err != nil {
 		return err
 	}
-	if resolved, err := filepath.EvalSymlinks(self); err == nil {
-		self = resolved
-	}
-	return update.Launcher{Store: store, DB: db, Self: self, Image: imageVersion(), Migrations: migrations, Exec: execBinary, Log: errOut}.Launch(ctx)
+	return update.Launcher{Store: store, DB: db, Self: self, Image: imageVersion(), Migrations: migrations,
+		Exec: execBinary, Env: imageEnv(os.Getenv), Log: errOut}.Launch(ctx)
 }
 
 // cleanStop takes back the start attempt of the running version after a
@@ -104,4 +162,21 @@ func scanMigrations(rows *sql.Rows) ([]string, error) {
 		out = append(out, fmt.Sprintf("%s:%d", component, version))
 	}
 	return out, rows.Err()
+}
+
+// withEnv is base with the "NAME=value" entries of set over it: an entry of
+// base with the same name is replaced, not repeated.
+func withEnv(base, set []string) []string {
+	names := make(map[string]bool, len(set))
+	for _, e := range set {
+		name, _, _ := strings.Cut(e, "=")
+		names[name] = true
+	}
+	out := make([]string, 0, len(base)+len(set))
+	for _, e := range base {
+		if name, _, _ := strings.Cut(e, "="); !names[name] {
+			out = append(out, e)
+		}
+	}
+	return append(out, set...)
 }

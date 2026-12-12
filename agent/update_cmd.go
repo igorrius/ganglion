@@ -49,6 +49,7 @@ const (
 	wordInstall  = "install"
 	wordRollback = "rollback"
 	varImage     = "image"
+	varRunning   = "running"
 	varDate      = "date"
 
 	// updateEarlyKey is the idempotency key suffix of the "installing" reply.
@@ -118,7 +119,7 @@ func (a *Agent) updateStatus(ctx context.Context, t *turn) {
 // statusText is the text of the status of a release build.
 func (a *Agent) statusText(ctx context.Context, t *turn, st update.Status) string {
 	var b strings.Builder
-	b.WriteString(a.say(ctx, t, texts.UpdateStatus, texts.Vars{"running": texts.Escape(st.Running.String()),
+	b.WriteString(a.say(ctx, t, texts.UpdateStatus, texts.Vars{varRunning: texts.Escape(st.Running.String()),
 		"newest": texts.Escape(st.Newest.Version.String()), varDate: st.Newest.Published.In(a.cfg.Location).Format("2006-01-02"),
 		"page": st.Newest.Page}))
 	if st.Newer {
@@ -129,7 +130,31 @@ func (a *Agent) statusText(ctx context.Context, t *turn, st update.Status) strin
 	if !st.Image {
 		b.WriteString("\n\n" + a.say(ctx, t, texts.UpdateNoImage, nil))
 	}
+	if note := a.imageLag(ctx, t, st); note != "" {
+		b.WriteString("\n\n" + note)
+	}
 	return b.String()
+}
+
+// imageLag says, for a node in an image, that the image is older than the
+// release the node runs and which programs it lacks, then the image to move
+// to (R-UPD-10). It is empty when the image is current and complete.
+func (a *Agent) imageLag(ctx context.Context, t *turn, st update.Status) string {
+	if !st.Image || (!st.ImageBehind && len(st.Lacks) == 0) {
+		return ""
+	}
+	var lines []string
+	switch {
+	case st.ImageBehind && st.ImageVersion != "":
+		lines = append(lines, a.say(ctx, t, texts.UpdateImageBehind,
+			texts.Vars{varImage: texts.Escape(st.ImageVersion), varRunning: texts.Escape(st.Running.String())}))
+	case st.ImageBehind:
+		lines = append(lines, a.say(ctx, t, texts.UpdateImageBehindNoVer, texts.Vars{varRunning: texts.Escape(st.Running.String())}))
+	}
+	if len(st.Lacks) > 0 {
+		lines = append(lines, a.say(ctx, t, texts.UpdateImageLacks, texts.Vars{"lacks": update.LacksText(st.Lacks)}))
+	}
+	return strings.Join(lines, " ") + "\n" + a.say(ctx, t, texts.UpdateImageMove, texts.Vars{"ref": update.ImageRef(st.Running)})
 }
 
 // devBuild says a build without a release version moves to the image once,
@@ -149,7 +174,7 @@ func (a *Agent) refusal(ctx context.Context, sp texts.Speaker, err error) string
 		return a.devBuild(sp, st)
 	}
 	a.log.Warn("agent: /update refused", "reason", string(refusalKey(err)), "err", err)
-	return sp.Text(refusalKey(err), nil)
+	return sp.Text(refusalKey(err), update.RefusalVars(err))
 }
 
 // updateOutcome is what an install or a rollback did: the words for the

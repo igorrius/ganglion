@@ -186,7 +186,14 @@ docker stop ganglion && docker rm ganglion
 # then the same docker run as in Install, with the new tag
 ```
 
-A release that needs a newer image than yours is refused with a message that says so; pull the new image first. If the node does not know its image (it is not run from one), `/update` says that it cannot check this.
+A release that needs a newer image than yours is refused with a message that names the image to move to; move the node to it first. If the node does not know its image (it is not run from one), `/update` says that it cannot check this.
+
+**When the image lags.** `/update` does not replace the image, so a node can run a new program in an old image. When the image is older than the release the node runs, or a program the node needs is missing from it (for example `pdftotext` and `pdftoppm`, which read PDFs), `/update` adds a warning that says so and names the image to move to, `ghcr.io/igorrius/ganglion:<version>` for the version the node runs. `/status` shows the same as a warning in the problems section until the image is current. Nothing is lost meanwhile: what needs the missing program answers that it cannot do it. To move the image:
+
+- **Docker:** `docker pull` the image the warning names, then stop and remove the container and start it again with the same `docker run` and the new tag, as above.
+- **Railway:** change the service's source image to the one the warning names and redeploy. The volume and the settings stay.
+
+Then send `/update` again: the warning is gone once the image is current. A node whose image is from before this check cannot tell its version, and is always told that its image is older; moving it once to the image fixes that.
 
 From source, get the new code, rebuild and restart:
 

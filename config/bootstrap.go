@@ -59,6 +59,10 @@ type Bootstrap struct {
 	// image's env file; 0 means the node knows no image, and an update skips
 	// the check that a release fits it (R-UPD-3).
 	ImageEnv int
+	// ImageVersion is the version of the image's own binary: the image
+	// handed it to this process, or this process is that binary. "" means a
+	// stored release started by an image older than ADR-0124 (R-UPD-10).
+	ImageVersion string
 	// UpdateCheck is update.check: the node asks once a day for a newer
 	// release and tells the admins (R-UPD-6).
 	UpdateCheck bool

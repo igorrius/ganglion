@@ -33,7 +33,7 @@ The image is about 1.2 GB, mostly the Rust toolchain. It runs as the user `gangl
 
 ## Updating the service
 
-Run the service from the image `ghcr.io/igorrius/ganglion:<version>` with the volume at `/data`. After that, send `/update` in your private chat to see the newest release and `/update install vX.Y.Z` to move to it. The node restarts itself, and the restart policy brings it back. See [Updating](operations.md#updating). A service built from the repository's `Dockerfile` or from a local checkout reports a build without a release version: switch it to the image once. Pull a newer image only when `/update` says a release needs one, or to update the Rust toolchain and the `claude` CLI.
+Run the service from the image `ghcr.io/igorrius/ganglion:<version>` with the volume at `/data`. After that, send `/update` in your private chat to see the newest release and `/update install vX.Y.Z` to move to it. The node restarts itself, and the restart policy brings it back. See [Updating](operations.md#updating). A service built from the repository's `Dockerfile` or from a local checkout reports a build without a release version: switch it to the image once. Move the service to a newer image when `/update` or `/status` says the image is older than the release the node runs, or lacks a program, and to update the Rust toolchain and the `claude` CLI: change the service's source image to the tag the message names and redeploy. See [Updating](operations.md#updating).
 
 ## Create `ganglion.yaml` in the volume
 
