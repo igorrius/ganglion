@@ -1,4 +1,4 @@
-# ADR-0124: The search key may come from the node's store and is read at each search
+# ADR-0125: The search key may come from the node's store and is read at each search
 
 - **Status:** Accepted
 - **Date:** 2026-12-12

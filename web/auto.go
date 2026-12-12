@@ -7,7 +7,7 @@ type KeyFunc func() (string, error)
 
 // Auto searches with Brave while key gives a key and with the key-free
 // backend otherwise. The key is read at each search, so a key the owner
-// stores while the node runs is used from the next search (ADR-0124). A
+// stores while the node runs is used from the next search (ADR-0125). A
 // key that cannot be read (a locked store) counts as none: the key-free
 // search still answers, and its errors name the remedy.
 type Auto struct {

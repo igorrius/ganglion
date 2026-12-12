@@ -91,7 +91,7 @@ func BraveSearch() do.Provider[web.Searcher] {
 
 // StoredKeySearch provides the search of a node started without a key:
 // Brave while the node's store holds the secret agent.search.brave_key
-// names, read at each search, and DuckDuckGo otherwise (ADR-0124).
+// names, read at each search, and DuckDuckGo otherwise (ADR-0125).
 func StoredKeySearch() do.Provider[web.Searcher] {
 	return func(i do.Injector) (web.Searcher, error) {
 		name := do.MustInvoke[Bootstrap](i).Settings.Agent.Search.BraveKey.Name()
