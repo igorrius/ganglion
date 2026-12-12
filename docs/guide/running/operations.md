@@ -186,7 +186,14 @@ docker stop ganglion && docker rm ganglion
 # then the same docker run as in Install, with the new tag
 ```
 
-A release that needs a newer image than yours is refused with a message that says so; pull the new image first. If the node does not know its image (it is not run from one), `/update` says that it cannot check this.
+A release that needs a newer image than yours is refused with a message that names the image to move to; move the node to it first. If the node does not know its image (it is not run from one), `/update` says that it cannot check this.
+
+**When the image lags.** `/update` does not replace the image, so a node can run a new program in an old image. When the image is older than the release the node runs, or a program the node needs is missing from it (for example `pdftotext` and `pdftoppm`, which read PDFs), `/update` adds a warning that says so and names the image to move to, `ghcr.io/igorrius/ganglion:<version>` for the version the node runs. `/status` shows the same as a warning in the problems section until the image is current. Nothing is lost meanwhile: what needs the missing program answers that it cannot do it. To move the image:
+
+- **Docker:** `docker pull` the image the warning names, then stop and remove the container and start it again with the same `docker run` and the new tag, as above.
+- **Railway:** change the service's source image to the one the warning names and redeploy. The volume and the settings stay.
+
+Then send `/update` again: the warning is gone once the image is current. A node whose image is from before this check cannot tell its version, and is always told that its image is older; moving it once to the image fixes that.
 
 From source, get the new code, rebuild and restart:
 
@@ -199,7 +206,7 @@ Module templates and built-in skills update with the program.
 
 ## Restarting
 
-`/restart` in your private chat stops the node cleanly with exit code 75. It only comes back if something starts it again, so run it under a supervisor with a restart-on-failure policy: Docker (`--restart on-failure`), systemd (`Restart=on-failure`) or your platform's setting. The image has no supervisor of its own: its entrypoint only starts the node. Without a supervisor the node just stops. Changes to any setting outside `modules` need a restart.
+`/restart` in your private chat stops the node cleanly with exit code 75. It only comes back if something starts it again, so run it under a supervisor that restarts it: Docker (`--restart unless-stopped`), systemd (`Restart=on-failure`) or your platform's setting. A policy that stops after a number of failures counts each `/restart` and `/update install` as one: Docker's `on-failure:N` and Railway's "on failure" leave the node down after the N-th, so choose one without a limit (on Railway, "always"). The image has no supervisor of its own: its entrypoint only starts the node. Without a supervisor the node just stops. Changes to any setting outside `modules` need a restart.
 
 Memory: give a container about 1 GB if you want module builds. Set `node.memory_limit` lower than that for the node itself.
 

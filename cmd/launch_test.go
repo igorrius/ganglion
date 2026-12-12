@@ -168,3 +168,81 @@ func TestMigrationsListsWhatADatabaseHasApplied(t *testing.T) {
 		t.Fatalf("%v %v", got, err)
 	}
 }
+
+func envOf(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+
+func TestImageHandedToTheRelease(t *testing.T) {
+	withImageVersion(t, "v0.7.0")
+	if got := imageEnv(envOf(nil)); !slices.Equal(got, []string{"GANGLION_IMAGE_VERSION=v0.7.0"}) {
+		t.Fatalf("the image's binary hands its own version: %v", got)
+	}
+	// A release that starts another one passes on the image's version, not its own.
+	if got := imageEnv(envOf(map[string]string{update.ImageVersionEnv: "v0.5.0"})); !slices.Equal(got, []string{"GANGLION_IMAGE_VERSION=v0.5.0"}) {
+		t.Fatalf("a handed version is passed on: %v", got)
+	}
+}
+
+func TestWithEnvReplacesAnEntryAndKeepsTheRest(t *testing.T) {
+	got := withEnv([]string{"A=1", "GANGLION_IMAGE_VERSION=old", "B=2"}, []string{"GANGLION_IMAGE_VERSION=v0.7.0"})
+	if want := []string{"A=1", "B=2", "GANGLION_IMAGE_VERSION=v0.7.0"}; !slices.Equal(got, want) {
+		t.Fatalf("%v, want %v", got, want)
+	}
+	if got := withEnv([]string{"A=1"}, nil); !slices.Equal(got, []string{"A=1"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestRunningImageVersion(t *testing.T) {
+	withImageVersion(t, "v0.7.0")
+	dir := t.TempDir()
+	db := filepath.Join(dir, "ganglion.db")
+	if got := runningImageVersion(db, envOf(nil)); got != "v0.7.0" {
+		t.Fatalf("the image's own binary, no releases: %q", got)
+	}
+	if got := runningImageVersion(db, envOf(map[string]string{update.ImageVersionEnv: "v0.6.0"})); got != "v0.6.0" {
+		t.Fatalf("handed down: %q", got)
+	}
+	// The test binary is not under the node's releases folder: the floor.
+	rel := filepath.Join(dir, "releases")
+	if err := os.MkdirAll(rel, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rel, update.StateFile), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := runningImageVersion(db, envOf(nil)); got != "v0.7.0" {
+		t.Fatalf("the floor beside a state: %q", got)
+	}
+}
+
+func TestRunsFromRelease(t *testing.T) {
+	dir := t.TempDir()
+	db := filepath.Join(dir, "ganglion.db")
+	rel := filepath.Join(dir, "releases")
+	if err := os.MkdirAll(filepath.Join(rel, "v0.3.0"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rel, update.StateFile), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := filepath.EvalSymlinks(rel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		self string
+		want bool
+	}{
+		"a stored release":    {filepath.Join(resolved, "v0.3.0", update.BinaryFile), true},
+		"the image's binary":  {"/usr/local/bin/ganglion", false},
+		"beside the releases": {filepath.Join(filepath.Dir(resolved), "releases-old", "ganglion"), false},
+		"the folder itself":   {resolved, false},
+	} {
+		if got := runsFromRelease(db, c.self); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	if runsFromRelease(filepath.Join(t.TempDir(), "ganglion.db"), filepath.Join(resolved, "v0.3.0", update.BinaryFile)) {
+		t.Error("a node with no releases state runs from none")
+	}
+}

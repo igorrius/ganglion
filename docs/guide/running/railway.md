@@ -27,13 +27,13 @@ The image is about 1.2 GB, mostly the Rust toolchain. It runs as the user `gangl
 
    A sealed variable resolves to an empty value when another variable refers to it, so set those by value.
 5. **Memory:** give the service about 1 GB while module builds run. Set `node.memory_limit` in the file (for example `100MiB`) to cap the node itself. Builds are separate processes outside that limit.
-6. **Restart policy:** "on failure". The node exits with code 75 for `/restart` and the platform starts it again.
+6. **Restart policy:** "always". The node exits with code 75 for `/restart` and `/update install`, and the platform starts it again. Do not use "on failure": Railway counts each of those exits against its retry limit (10 by default) for as long as the deployment lives, and after the tenth the node stays down and the deployment shows as crashed. If that has happened, redeploy the service: a new deployment starts the count again.
 
 `railway ssh` needs an SSH key registered in your Railway account (`railway ssh keys add`).
 
 ## Updating the service
 
-Run the service from the image `ghcr.io/igorrius/ganglion:<version>` with the volume at `/data`. After that, send `/update` in your private chat to see the newest release and `/update install vX.Y.Z` to move to it. The node restarts itself, and the restart policy brings it back. See [Updating](operations.md#updating). A service built from the repository's `Dockerfile` or from a local checkout reports a build without a release version: switch it to the image once. Pull a newer image only when `/update` says a release needs one, or to update the Rust toolchain and the `claude` CLI.
+Run the service from the image `ghcr.io/igorrius/ganglion:<version>` with the volume at `/data`. After that, send `/update` in your private chat to see the newest release and `/update install vX.Y.Z` to move to it. The node restarts itself, and the restart policy brings it back. See [Updating](operations.md#updating). A service built from the repository's `Dockerfile` or from a local checkout reports a build without a release version: switch it to the image once. Move the service to a newer image when `/update` or `/status` says the image is older than the release the node runs, or lacks a program, and to update the Rust toolchain and the `claude` CLI: change the service's source image to the tag the message names and redeploy. See [Updating](operations.md#updating).
 
 ## Create `ganglion.yaml` in the volume
 

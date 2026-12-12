@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -57,6 +58,7 @@ type launchKit struct {
 	*kit
 	db    string
 	execs []string
+	envs  [][]string // the environment entries each exec was given
 	log   bytes.Buffer
 	self  string
 	image string // the floor's version
@@ -94,7 +96,11 @@ func (k *launchKit) write(path, content string) {
 
 func (k *launchKit) launcher() Launcher {
 	return Launcher{Store: k.store, DB: k.db, Self: k.self, Image: k.image, Migrations: fakeMigrations, Log: &k.log,
-		Exec: func(p string) error { k.execs = append(k.execs, p); return k.exec(p) }}
+		Env: []string{ImageVersionEnv + "=" + k.image},
+		Exec: func(p string, env []string) error {
+			k.execs, k.envs = append(k.execs, p), append(k.envs, env)
+			return k.exec(p)
+		}}
 }
 
 func (k *launchKit) state() State {
@@ -390,5 +396,18 @@ func TestCleanStopWithNoPendingChangesNothing(t *testing.T) {
 	k := newLaunchKit(t)
 	if err := k.store.CleanStop("v0.3.0"); err != nil || k.stateBytes() != nil {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestLaunchHandsTheImageVersionToTheRelease(t *testing.T) {
+	k := newLaunchKit(t)
+	if _, err := k.install("v0.3.0", "v0.2.1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.launch(); err != nil || len(k.envs) != 1 {
+		t.Fatalf("%v %v", err, k.envs)
+	}
+	if want := []string{"GANGLION_IMAGE_VERSION=v0.2.1"}; !slices.Equal(k.envs[0], want) {
+		t.Fatalf("env %v, want %v", k.envs[0], want)
 	}
 }

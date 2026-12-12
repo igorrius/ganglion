@@ -240,7 +240,7 @@ func (a *Agent) stateText(ctx context.Context, t *turn, m modstore.LocalModule) 
 	case modstore.EdgeRunning:
 		how = running
 	case modstore.EdgeRefused:
-		how = a.say(ctx, t, texts.ModulesEdgeRefused, texts.Vars{varVersion: texts.Escape(m.Version), "reason": texts.Escape(e.Reason), "running": running})
+		how = a.say(ctx, t, texts.ModulesEdgeRefused, texts.Vars{varVersion: texts.Escape(m.Version), "reason": texts.Escape(e.Reason), varRunning: running})
 	case modstore.EdgeUndelivered:
 		how = a.say(ctx, t, texts.ModulesEdgeUndelivered, nil)
 	default:

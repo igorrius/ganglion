@@ -42,11 +42,28 @@ type Status struct {
 	// Image says the node knows its image's environment, so the check that
 	// a release fits the image runs.
 	Image bool
+	// ImageVersion is the version of the image's own binary, "" when it is
+	// not known: the node runs a release that was started without it, from
+	// an image older than ADR-0124. Set only when Image is.
+	ImageVersion string
+	// ImageBehind says the image is older than the release the node runs;
+	// an unknown image version under a stored release counts as older.
+	ImageBehind bool
+	// Lacks are the programs the node needs from its image and does not
+	// find. Set only when Image is.
+	Lacks []Lack
 	// CanRollback says there is a version to go back to; RollbackTo is it,
 	// "" for the binary of the image.
 	CanRollback bool
 	RollbackTo  string
 }
+
+// Lack is a program the node needs on its host: Program is its name and For
+// says what the node does with it, in English words for a person.
+type Lack struct{ Program, For string }
+
+// LacksFunc lists the programs the node needs and does not find.
+type LacksFunc func() []Lack
 
 // Updater is what the agent updates the node with: the release source and
 // the store, for the version this process runs.
@@ -56,6 +73,9 @@ type Updater struct {
 	open    StoreFunc
 	running string
 	image   bool
+	// imageVersion is the image binary's version; "" is unknown.
+	imageVersion string
+	lacks        LacksFunc
 }
 
 // UpdaterOption configures an Updater.
@@ -64,10 +84,17 @@ type UpdaterOption func(*Updater)
 // WithImage says the node knows its image's environment.
 func WithImage(known bool) UpdaterOption { return func(u *Updater) { u.image = known } }
 
+// WithImageVersion sets the version of the image's own binary, as the image
+// handed it to this process; "" when it did not (ADR-0124).
+func WithImageVersion(v string) UpdaterOption { return func(u *Updater) { u.imageVersion = v } }
+
+// WithLacks sets how the updater finds the programs the node misses.
+func WithLacks(f LacksFunc) UpdaterOption { return func(u *Updater) { u.lacks = f } }
+
 // NewUpdater makes the updater of the node whose releases folder is dir and
 // whose binary reports the version running.
 func NewUpdater(src Releases, dir string, open StoreFunc, running string, opts ...UpdaterOption) *Updater {
-	u := &Updater{src: src, dir: dir, open: open, running: running}
+	u := &Updater{src: src, dir: dir, open: open, running: running, lacks: func() []Lack { return nil }}
 	for _, o := range opts {
 		o(u)
 	}
@@ -79,6 +106,7 @@ func NewUpdater(src Releases, dir string, open StoreFunc, running string, opts .
 // the error, except for such a build, which only lacks the newest.
 func (u *Updater) Status(ctx context.Context) (Status, error) {
 	st := Status{Image: u.image}
+	st.ImageVersion, st.ImageBehind, st.Lacks = u.ImageState()
 	st.RollbackTo, st.CanRollback = u.RollbackTarget()
 	running, err := Running(u.running)
 	st.Dev = err != nil
@@ -93,6 +121,19 @@ func (u *Updater) Status(ctx context.Context) (Status, error) {
 	st.Running, st.Newest = running, newest
 	st.Newer = Compare(newest.Version, running) > 0
 	return st, nil
+}
+
+// ImageState is what the node knows of its image, without asking anyone: the
+// image binary's version ("" unknown), whether it is older than the release
+// the node runs, and the programs the node misses. A node that does not
+// know its image says nothing (ADR-0124).
+func (u *Updater) ImageState() (version string, behind bool, lacks []Lack) {
+	if !u.image {
+		return "", false, nil
+	}
+	running, err := Running(u.running)
+	behind = err == nil && (u.imageVersion == "" || !ImageWins(u.imageVersion, running.String()))
+	return u.imageVersion, behind, u.lacks()
 }
 
 // Install puts version in place; the caller restarts the node. It returns

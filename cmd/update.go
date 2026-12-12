@@ -224,7 +224,7 @@ func updateRefused(ctx context.Context, u *update.Updater, err error) error {
 		return errors.New(devBuildText(st))
 	}
 	if key := update.RefusalKey(err); key != texts.UpdateRefusedOther {
-		return errors.New(english(key, nil))
+		return errors.New(english(key, update.RefusalVars(err)))
 	}
 	return fmt.Errorf("%s: %w", english(texts.UpdateRefusedOther, nil), err)
 }

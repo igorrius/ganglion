@@ -21,6 +21,7 @@ import (
 	"github.com/igorrius/ganglion/status/proc"
 	"github.com/igorrius/ganglion/transport/telegram"
 	"github.com/igorrius/ganglion/turns"
+	"github.com/igorrius/ganglion/update"
 	"github.com/samber/do/v2"
 )
 
@@ -46,6 +47,9 @@ func StatusSources() do.Provider[[]status.Source] {
 			do.MustInvoke[*sandbox.Sandbox](i),
 			do.MustInvoke[*host.Switch](i),
 			do.MustInvoke[*bgjobs.Registry](i),
+		}
+		if u, ok := do.MustInvoke[agent.Updater](i).(*update.Updater); ok {
+			sources = append(sources, update.ImageSource{U: u})
 		}
 		if do.MustInvoke[Remembering](i).On && !b.Agent.Memory.Review {
 			sources = append(sources, agent.ReviewOff{})

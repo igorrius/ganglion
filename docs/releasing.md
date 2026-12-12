@@ -30,10 +30,24 @@ workflows:
 ## Make a release
 
 1. `master` is green.
-2. When the code needs a change of the image's environment (a new Rust
-   target, a new entrypoint), raise the number in `update/image-env` in
-   the same pull request. A node refuses a release whose `env` is above
-   its image's until the image is rebuilt.
+2. When the image gains a package or a tool a release relies on (an
+   apt package in the `Dockerfile`'s runtime stage, a new Rust target, a
+   new entrypoint), raise the number in `update/image-env` in the same
+   pull request. A node refuses a release whose `env` is above its
+   image's until the image is rebuilt, and says which image to move to.
+   A test (`update/imageenv_test.go`) reads the `Dockerfile`'s runtime
+   packages and fails with "the image's packages changed: raise
+   update/image-env and add the level here" until the level is raised and
+   its row, the packages it added, is in the test's table.
+
+   A node on an older image still takes a release that does not need the
+   new package. `/update` and `/status` then say that the image is older
+   than the release the node runs, which programs it lacks, and the image
+   to move to (R-UPD-10,
+   [ADR-0124](adr/0124-the-node-says-when-its-image-lags-and-a-new-image-package-raises-image-env.md)).
+   The image's binary hands its version to the release it starts in
+   `GANGLION_IMAGE_VERSION`; a release started without it reads its image
+   as older.
 3. Fetch first, check the commit carries the release workflow and a
    key, then tag and push:
 

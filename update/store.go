@@ -357,7 +357,7 @@ func (s *Store) stage(ctx context.Context, src Fetcher, rel Release, dir string)
 		return Installed{}, err
 	}
 	if s.imageEnv > 0 && m.Env > s.imageEnv {
-		return Installed{}, fmt.Errorf("%w: needs level %d, the image has %d", ErrEnv, m.Env, s.imageEnv)
+		return Installed{}, EnvError{Version: rel.Version, Need: m.Env, Image: s.imageEnv}
 	}
 	bin := filepath.Join(dir, BinaryFile)
 	if err := os.Chmod(bin, 0o500); err != nil {

@@ -502,7 +502,11 @@ const (
 	UpdateStatusNext        Key = "update.status_next" // vars: newest
 	UpdateStatusCurrent     Key = "update.status_current"
 	UpdateNoImage           Key = "update.no_image"
-	UpdateDevBuild          Key = "update.dev_build" // vars: image
+	UpdateImageBehind       Key = "update.image_behind"         // vars: image, running: the image's binary is older than the release the node runs (R-UPD-10)
+	UpdateImageBehindNoVer  Key = "update.image_behind_unknown" // vars: running: the same, the image's version is unknown
+	UpdateImageLacks        Key = "update.image_lacks"          // vars: lacks: programs the node needs and does not find
+	UpdateImageMove         Key = "update.image_move"           // vars: ref: the image to move to
+	UpdateDevBuild          Key = "update.dev_build"            // vars: image
 	UpdateDevBuildAny       Key = "update.dev_build_any"
 	UpdateInstalling        Key = "update.installing"            // vars: version
 	UpdateInstalled         Key = "update.installed"             // vars: version
@@ -551,6 +555,11 @@ const (
 	StatusEdgeOK      Key = "status.edge_ok"      // vars: name, modules, waiting: an edge heard on time
 	StatusEdgeSilent  Key = "status.edge_silent"  // vars: name, held: no snapshot for three intervals
 	StatusEdgeUnheard Key = "status.edge_unheard" // vars: name: sourced, not heard since the node started
+
+	// The node's image in /status (R-UPD-10).
+	StatusImageBehind        Key = "status.image_behind"         // vars: image, running, ref: the image is older than the release the node runs
+	StatusImageBehindUnknown Key = "status.image_behind_unknown" // vars: running, ref: the same, the image's version is unknown
+	StatusImageLacks         Key = "status.image_lacks"          // vars: lacks, ref: programs the node needs and does not find
 
 	// The remote MCP servers' cards, /mcp and /status (R-MCP-3, R-MCP-9, R-MCP-10).
 	AskMCPConnect             Key = "ask.mcp_connect"     // vars: server, url
@@ -636,7 +645,7 @@ var allKeys = []Key{
 	MemoryUpdated, MemoryLineAdded, MemoryLineReplaced, MemoryLineRemoved, MemoryLineDropped, MemoryUndoConflict, MemoryEmpty, MemoryTopicsHead, MemoryTopicRow, MemoryNoTopic, MemoryPrivateOnly, MemoryFromOutside, MemoryByHand, ButtonUndo, LineUndone, MemoryProposal, MemoryLineForget, MemoryHeld, ButtonRemember, ButtonSkip, LineSkipped, StatusMemoryReviewOff,
 	CmdRead, CmdContent, CmdUnknown, CmdPath, CmdScript, CmdRoot, CmdOutside, CmdAllEnv, CmdScriptFile, CmdDockerOther, CmdRemove, CmdMove, CmdCreate, CmdPerms, CmdKill, CmdArchive, CmdTruncate, CmdNetwork, CmdGoClean, CmdCargoClean, CmdDockerImagePrune, CmdDockerRmi, CmdDockerBuilderPrune, CmdDockerRm, CmdDockerStop, CmdDockerVolumeRm, CmdDockerSystemPrune, CmdSystemctlStop, CmdJournalVacuum, CmdGitIgnored, CmdReason, CmdIn, CmdWrapper,
 	UpdateAlertFailed, UpdateAlertUnverified, UpdateAlertNoExec, UpdateAlertExec, UpdateDBRestored, UpdateDBKept, UpdateImageVersion, UpdateConfirmed, UpdateStarted, UpdateAvailable,
-	UpdatePrivateOnly, UpdateUsage, UpdateUnavailable, UpdateStatus, UpdateStatusNext, UpdateStatusCurrent, UpdateNoImage, UpdateDevBuild, UpdateDevBuildAny, UpdateInstalling, UpdateInstalled, UpdateRolledBack, UpdateButtonInstall, UpdateButtonRollback, UpdateButtonRollbackImg, UpdateButtonStale, UpdateAlreadyInstalled, UpdateRefusedBadVersion, UpdateRefusedNotNewer, UpdateRefusedNotFound, UpdateRefusedNoPlatform, UpdateRefusedIncomplete, UpdateRefusedSignature, UpdateRefusedSums, UpdateRefusedMismatch, UpdateRefusedManifest, UpdateRefusedEnv, UpdateRefusedBusy, UpdateRefusedFetch, UpdateRefusedNoPrevious, UpdateRefusedState, UpdateRefusedOther,
+	UpdatePrivateOnly, UpdateUsage, UpdateUnavailable, UpdateStatus, UpdateStatusNext, UpdateStatusCurrent, UpdateNoImage, UpdateImageBehind, UpdateImageBehindNoVer, UpdateImageLacks, UpdateImageMove, StatusImageBehind, StatusImageBehindUnknown, StatusImageLacks, UpdateDevBuild, UpdateDevBuildAny, UpdateInstalling, UpdateInstalled, UpdateRolledBack, UpdateButtonInstall, UpdateButtonRollback, UpdateButtonRollbackImg, UpdateButtonStale, UpdateAlreadyInstalled, UpdateRefusedBadVersion, UpdateRefusedNotNewer, UpdateRefusedNotFound, UpdateRefusedNoPlatform, UpdateRefusedIncomplete, UpdateRefusedSignature, UpdateRefusedSums, UpdateRefusedMismatch, UpdateRefusedManifest, UpdateRefusedEnv, UpdateRefusedBusy, UpdateRefusedFetch, UpdateRefusedNoPrevious, UpdateRefusedState, UpdateRefusedOther,
 	BackupAlertFailed, BackupAlertRecovered, BackupLastNone, BackupReasonRefused, BackupReasonNetwork, BackupReasonChanged, BackupReasonIntegrity, BackupReasonOther, StatusBackupOff, StatusBackupOK, StatusBackupWaiting, StatusBackupStale, StatusBackupNone, StatusReasonBackupStale, StatusBackupFailed, StatusBusOK, StatusBusDown, StatusBusNoChain, StatusEdgeOK, StatusEdgeSilent, StatusEdgeUnheard,
 	AskMCPConnect, AskMCPSignIn, AskMCPSignInLink, AskMCPPageWarning, AskMCPToolsCard, AskMCPToolsNone, AskMCPToolsAuto, AskMCPToolsConfirm, AskMCPToolsForbidden, AskMCPToolsSkipped, AskMCPToolsMore, AskMCPToolsAutoWrite, AskMCPToolsForbiddenCount, AskMCPRule, AskMCPRules, AskMCPRuleLine, AskMCPRuleGroup, AskMCPPolicyAuto, AskMCPPolicyConfirm, AskMCPPolicyForbidden, ButtonMCPConnect, ButtonMCPAskAll, ButtonMCPCancel, ButtonMCPDisconnect, MCPConnected, MCPCancelled, MCPCardStale, MCPDisconnected, MCPListFailed, MCPListNone, MCPListHead, MCPListRow, MCPListSignedIn, MCPPrivateOnly, MCPStateConnecting, MCPStateConnected, MCPStateUnreachable, MCPStateToolsChanged, MCPStateUnauthorized, MCPStateLocked, StatusMCPConnecting, StatusMCPUnreachable, StatusMCPToolsChanged, StatusMCPUnauthorized, StatusMCPLocked,
 	ButtonEdgeApprove, ButtonEdgeCancel, ButtonEdgeRevoke, EdgeCard, EdgeNone, EdgeApproved, EdgeAddressUnknown, EdgeCancelled, EdgeStale, EdgeTaken, EdgeBusy, EdgeListNone, EdgeListHead, EdgeListRow, EdgeListNote, EdgePrivateOnly, EdgeRevoked, EdgeGone, EdgeRevokeFailed, EdgeJoined,

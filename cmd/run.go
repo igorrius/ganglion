@@ -124,6 +124,7 @@ func bootstrap(ctx context.Context, v flags.Run, src secrets.Source, getenv func
 	}
 	b.Build = rustenv.LocalFromEnv(getenv)
 	b.ImageEnv = imageEnvOr0(v.ImageEnv, read)
+	b.ImageVersion = runningImageVersion(v.DB, getenv)
 	b.SettingsPath, b.Secrets, b.MasterKey = settingsPath(v.Config, v.DB), src, masterKey(v.DB)
 	return b, nil
 }

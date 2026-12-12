@@ -2,6 +2,7 @@ package update
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/igorrius/ganglion/texts"
 )
@@ -14,6 +15,39 @@ const Image = "ghcr.io/igorrius/ganglion"
 // version without its v.
 func ImageRef(v Version) string {
 	return Image + ":" + v.String()[1:]
+}
+
+// varImage is the name of the value that holds an image in a text.
+const varImage = "image"
+
+// EnvError is the refusal of a release that needs a newer image: Version is
+// the release, so the reply can name the image that carries its level. It
+// is ErrEnv.
+type EnvError struct {
+	Version     Version
+	Need, Image int // the level the release needs and the level of the image
+}
+
+// Error implements error.
+func (e EnvError) Error() string {
+	return fmt.Sprintf("%s: needs level %d, the image has %d", ErrEnv, e.Need, e.Image)
+}
+
+// Unwrap makes the error an ErrEnv.
+func (e EnvError) Unwrap() error { return ErrEnv }
+
+// RefusalVars are the values of the text RefusalKey names: the image to move
+// to for a release that needs a newer image, the project's image for the
+// same refusal without a version, nothing for the rest.
+func RefusalVars(err error) texts.Vars {
+	var env EnvError
+	switch {
+	case errors.As(err, &env) && !env.Version.IsZero():
+		return texts.Vars{varImage: ImageRef(env.Version)}
+	case errors.Is(err, ErrEnv):
+		return texts.Vars{varImage: Image}
+	}
+	return nil
 }
 
 // refusalTexts are the sentinels an update is refused with, in the order they
