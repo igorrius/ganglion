@@ -199,7 +199,7 @@ Module templates and built-in skills update with the program.
 
 ## Restarting
 
-`/restart` in your private chat stops the node cleanly with exit code 75. It only comes back if something starts it again, so run it under a supervisor with a restart-on-failure policy: Docker (`--restart on-failure`), systemd (`Restart=on-failure`) or your platform's setting. The image has no supervisor of its own: its entrypoint only starts the node. Without a supervisor the node just stops. Changes to any setting outside `modules` need a restart.
+`/restart` in your private chat stops the node cleanly with exit code 75. It only comes back if something starts it again, so run it under a supervisor that restarts it: Docker (`--restart unless-stopped`), systemd (`Restart=on-failure`) or your platform's setting. A policy that stops after a number of failures counts each `/restart` and `/update install` as one: Docker's `on-failure:N` and Railway's "on failure" leave the node down after the N-th, so choose one without a limit (on Railway, "always"). The image has no supervisor of its own: its entrypoint only starts the node. Without a supervisor the node just stops. Changes to any setting outside `modules` need a restart.
 
 Memory: give a container about 1 GB if you want module builds. Set `node.memory_limit` lower than that for the node itself.
 
