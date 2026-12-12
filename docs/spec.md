@@ -1431,7 +1431,10 @@ The scheduler moves up from M4 to M3b; M4 reuses it for module triggers.
 - **R-WEB-3.** `web.search` has one backend behind an interface. The
   default needs no key; keyed backends are enabled by setting a key. The
   backends are chosen in [ADR-0035](adr/0035-web-reading.md): Brave with
-  a key, DuckDuckGo without one.
+  a key, DuckDuckGo without one. The key-free backend can answer with a
+  bot check, so a node without a key at start looks for the key in its
+  store at each search, where the owner puts it with `secret.request`
+  ([ADR-0124](adr/0124-the-search-key-may-come-from-the-nodes-store-and-is-read-at-each-search.md)).
 
 ### 7.12. Host commands and plans
 

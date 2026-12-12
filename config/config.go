@@ -50,7 +50,8 @@ var Core = do.Package(
 	do.Lazy(Updater()), do.LazyNamed(updaterReleases, UpdaterReleases()), do.EagerNamed(updaterNone, agent.Updater(agent.NoUpdater{})),
 	do.Lazy(FileFetch()), do.LazyNamed(fetchUnavailable, NoFileFetch()), do.LazyNamed(fetchTelegram, TelegramFileFetch()),
 	// The search backends; Read picks one, or none.
-	do.LazyNamed(searchBrave, BraveSearch()), do.LazyNamed(searchDuckDuckGo, DuckDuckGoSearch()),
+	do.LazyNamed(searchBrave, BraveSearch()), do.LazyNamed(searchStoredKey, StoredKeySearch()),
+	do.LazyNamed(searchDuckDuckGo, DuckDuckGoSearch()),
 )
 
 // New returns a container with the bootstrap values and the role
@@ -106,7 +107,8 @@ const (
 	transportsNone     = "transports.none"      // no transport
 	housekeepingAgent  = "housekeeping.agent"   // prune the tool-call journal, expire confirmations
 	housekeepingNone   = "housekeeping.none"    // nothing to clean up
-	searchBrave        = "search.brave"         // the Brave Search API, with BRAVE_API_KEY
+	searchBrave        = "search.brave"         // the Brave Search API, with the key read at start
+	searchStoredKey    = "search.storedkey"     // Brave while the store holds the key, DuckDuckGo otherwise
 	searchDuckDuckGo   = "search.duckduckgo"    // DuckDuckGo's HTML results, no key
 	schedulersAgent    = "schedulers.agent"     // the agent's reminders and tasks
 	schedulersNone     = "schedulers.none"      // nothing runs on a schedule

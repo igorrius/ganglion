@@ -15,8 +15,11 @@ var (
 	// ErrSearch is a search the backend did not answer.
 	ErrSearch = errors.New("web.search: the search failed")
 	// ErrBlocked is a key-free backend that answered with a bot check
-	// instead of results.
-	ErrBlocked = errors.New("web.search: the search engine asked for a bot check; try later, or set BRAVE_API_KEY")
+	// instead of results. The text names the remedy the owner can take
+	// from the chat: the search key in the node's store (ADR-0124).
+	ErrBlocked = errors.New("web.search: the key-free search engine asked for a bot check, so the search is unavailable now; " +
+		"it may pass later, but the key-free search is unreliable. A Brave Search API key makes it work: the owner can enter it " +
+		"with secret.request (the node's own secret, name BRAVE_API_KEY), and it is used from the next search, with no restart")
 )
 
 // Hit is one search result.

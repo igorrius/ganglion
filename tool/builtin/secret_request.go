@@ -63,7 +63,9 @@ func (*SecretRequest) Spec() tool.Spec {
 	return tool.Spec{Name: SecretRequestTool,
 		Description: "Ask the owner to enter a secret the node stores, without you ever seeing it. With module (its short name), " +
 			"the module's secret: the name must be in its manifest's secret.get, and the module reads it at its next use, with " +
-			"no restart. Without module, the node's own secret, named in the node's file as store:NAME. The node sends the owner a " +
+			"no restart. Without module, the node's own secret, named in the node's file as store:NAME and read at start (the owner " +
+			"restarts with /restart), or the web search key: the name agent.search.brave_key names (BRAVE_API_KEY by default), used " +
+			"from the next web.search with no restart. The node sends the owner a " +
 			"card with a link; the owner types the value on that page and pastes back a sealed line, which goes straight into the " +
 			"node's encrypted store. A [secret] note tells you when it is set, failed or expired, never the value. No tool reads " +
 			"a secret, and you never ask the owner to type a value into the chat. why is one line for the owner, shown as your words.",

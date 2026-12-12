@@ -16,10 +16,11 @@ func TestWebToolsFollowTheSettings(t *testing.T) {
 		key       string
 		off       bool
 		hasSearch bool
+		backend   string // the search backend Read picks; "" for none
 	}{
-		{"key-free search by default", "", false, true},
-		{"Brave with a key", "BSA-key", false, true},
-		{"search off", "BSA-key", true, false},
+		{"without a key, the key is looked for in the store at each search", "", false, true, searchStoredKey},
+		{"Brave with a key read at start", "BSA-key", false, true, searchBrave},
+		{"search off", "BSA-key", true, false, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := agentConfig(t)
@@ -35,6 +36,15 @@ func TestWebToolsFollowTheSettings(t *testing.T) {
 			}
 			if _, ok := reg.Spec("web.search"); ok != tc.hasSearch {
 				t.Errorf("web.search registered = %v, want %v", ok, tc.hasSearch)
+			}
+			var picked []string
+			for _, d := range i.ListInvokedServices() {
+				if slices.Contains([]string{searchBrave, searchStoredKey}, d.Service) {
+					picked = append(picked, d.Service)
+				}
+			}
+			if want := slices.DeleteFunc([]string{tc.backend}, func(s string) bool { return s == "" }); !slices.Equal(picked, want) {
+				t.Errorf("search backends made = %v, want %v", picked, want)
 			}
 		})
 	}

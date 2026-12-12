@@ -129,6 +129,7 @@ considered, how they compare, the decision and its consequences. See
 | [0121](0121-a-host-command-takes-a-sent-file-by-its-id-as-a-read-only-copy.md) | A host command takes a sent file by its id, as a read-only copy that lives as long as the command | Accepted | 2026-12-05 |
 | [0122](0122-read-a-sent-pdf-with-pdftotext-in-the-sandbox-and-look-at-a-scanned-page.md) | Read a sent PDF with `pdftotext` in the sandbox, and look at a scanned page through `file.look` | Accepted | 2026-12-05 |
 | [0123](0123-pictures-go-to-the-chat-model-when-it-sees-them-the-claude-cli-included.md) | Pictures go to the chat model when it sees them, the claude CLI worker included | Accepted | 2026-12-11 |
+| [0124](0124-the-search-key-may-come-from-the-nodes-store-and-is-read-at-each-search.md) | The search key may come from the node's store and is read at each search | Accepted | 2026-12-12 |
 
 Open questions that will become ADRs are listed in
 [spec section 11](../spec.md#11-open-decisions).
