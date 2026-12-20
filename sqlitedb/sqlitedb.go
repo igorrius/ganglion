@@ -160,6 +160,11 @@ func Immediate(ctx context.Context, db *sql.DB, fn func(c *sql.Conn) error) (err
 	}
 	defer func() { _ = conn.Close() }()
 	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		// A BEGIN cut short by ctx may have opened the transaction all the
+		// same; returned to the pool, the connection would fail the next
+		// BEGIN ("cannot start a transaction within a transaction"). An
+		// error from this ROLLBACK means none was open.
+		_, _ = conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK")
 		return err
 	}
 	defer func() {
