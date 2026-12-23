@@ -133,6 +133,7 @@ considered, how they compare, the decision and its consequences. See
 | [0125](0125-the-search-key-may-come-from-the-nodes-store-and-is-read-at-each-search.md) | The search key may come from the node's store and is read at each search | Accepted | 2026-12-12 |
 | [0127](0127-the-admin-names-the-sensors-a-group-may-read.md) | The admin names the sensors a group may read, and one read-only tool answers them there | Accepted | 2026-12-23 |
 | [0128](0128-an-admins-own-question-in-a-group-reads-the-sensors-it-asks-about.md) | An admin's own question in a group reads the sensors it asks about | Accepted | 2026-12-23 |
+| [0129](0129-the-admin-opens-a-remote-servers-reading-tools-to-a-group.md) | The admin opens a remote server's reading tools to a group, tool by tool | Accepted | 2026-12-23 |
 
 Open questions that will become ADRs are listed in
 [spec section 11](../spec.md#11-open-decisions).

@@ -1,6 +1,6 @@
 ---
 name: telegram-chats
-description: Read before you send anything to a Telegram group or topic, set where a module's messages go, show a sensor to a group, or answer what you can do in a group
+description: Read before you send anything to a Telegram group or topic, set where a module's messages go, show a sensor or open a tool to a group, or answer what you can do in a group
 ---
 Read this before you send anything to a group, set where a module's messages go, or tell the
 owner what you can or cannot do in a group. It says how the node's Telegram side works, so you
@@ -106,10 +106,25 @@ This is for the other members. The owner's own question in a connected group nee
 sensors their message names are read for that answer. Offer `group.cells` when others should be
 able to ask too.
 
+## Opening a server's tools to a group
+
+The tools of the connected MCP servers are the owner's until opened to a group. When the owner
+wants a group to use some, such as a shop's search:
+
+1. Find the tools with `mcp.tools` and the group with `destination.list`, which also shows the
+   tools each group has now.
+2. Call `group.tools` once, with the group's own key and the whole list of full names. It replaces
+   the old one, so keep the tools that are there already.
+
+Take only the tools the owner's words cover, and say when one of them returns personal data, such
+as receipts or addresses: everyone in the group would see it. Only a tool that reads and whose
+policy is auto can be opened. If the refusal names a reading tool that asks first, offer to make
+it auto with `mcp.rule`. A tool that changes something stays the owner's.
+
 ## What not to promise
 
 - Reading a group's history, or everything said in it.
-- Tools for a group's members beyond reading the sensors shown to them: they cannot switch or
-  change anything.
+- Tools for a group's members beyond the sensors shown and the reading tools opened to them:
+  they cannot switch or change anything.
 - A list of every topic of a forum.
 - Reactions in a group.

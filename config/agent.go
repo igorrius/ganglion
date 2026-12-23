@@ -136,6 +136,7 @@ func agentParts(i do.Injector) (agent.Config, agent.Deps) {
 		Local:           do.MustInvoke[*modhost.Host](i),
 		Cells:           do.MustInvoke[*cells.Service](i),
 		GroupCells:      do.MustInvoke[builtin.GroupCellsFunc](i),
+		GroupTools:      do.MustInvoke[builtin.GroupToolsFunc](i),
 		Buttons:         do.MustInvoke[*pending.Store](i),
 		ModuleCron:      do.MustInvoke[*modhost.Host](i).RunCron,
 		Switch:          do.MustInvoke[*host.Switch](i),

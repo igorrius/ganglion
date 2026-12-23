@@ -66,6 +66,15 @@ func (f *routingFake) SetGroupCells(chat int64, ids []string) error {
 	return nil
 }
 
+func (f *routingFake) SetGroupTools(chat int64, names []string) error {
+	for i := range f.groups {
+		if f.groups[i].Chat == chat {
+			f.groups[i].Tools = names
+		}
+	}
+	return nil
+}
+
 func (f *routingFake) Topics(_ context.Context, group string) ([]groups.Topic, error) {
 	return f.topics[group], nil
 }
@@ -168,7 +177,7 @@ func routeCall(name, args string) tool.Call {
 // asks first.
 func TestRoutingToolsAreTheAdminsAndConfirmed(t *testing.T) {
 	tools := newRouting(family())
-	if len(tools) != 6 {
+	if len(tools) != 7 {
 		t.Fatalf("%d tools", len(tools))
 	}
 	for name, h := range tools {

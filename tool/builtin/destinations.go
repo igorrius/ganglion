@@ -30,6 +30,7 @@ const (
 	toolModuleNotifyTo    = "module.notify_to"
 	toolGroupDisconnect   = "group.disconnect"
 	toolGroupCells        = "group.cells"
+	toolGroupTools        = "group.tools"
 )
 
 // Placeholders of the routing questions.
@@ -66,6 +67,7 @@ type GroupWriter interface {
 	Groups() ([]settings.Group, error)
 	RemoveGroup(chat int64) error
 	SetGroupCells(chat int64, ids []string) error
+	SetGroupTools(chat int64, names []string) error
 }
 
 // TopicReader is the topics the node saw (groups.Store).
@@ -107,7 +109,8 @@ type Routing struct {
 	Dests   DestinationWriter
 	Groups  GroupWriter
 	Topics  TopicReader
-	Cells   Cells // the sensors a group may be shown
+	Cells   Cells    // the sensors a group may be shown
+	Specs   SpecFunc // the tools a group may be given
 	Modules ModulesFunc
 	Router  ModuleRouter
 	Parse   ParseConvFunc
@@ -213,6 +216,15 @@ func (r Routing) Tools() []tool.Handler {
 				`"group":{"type":"string","description":"the group's key, such as telegram:-1001234567890, with no topic"},`+
 				`"cells":{"type":"array","items":{"type":"string"},"maxItems":32,"description":"ids of sensor cells"}},`+
 				`"required":["group","cells"],"additionalProperties":false}`, r.cellsQuestion, r.setCells),
+		confirm(toolGroupTools,
+			"Set which tools of the connected remote MCP servers the members of a group may use through the assistant in that group, "+
+				"such as a shop's product search. Only a tool that the server marks read-only and whose policy is auto can be opened; "+
+				"one that changes something never can. tools is the whole new list, by name from mcp.tools, and replaces the old one, "+
+				"which destination.list shows; an empty list closes them all. Works from the group's next message. The owner confirms.",
+			`{"type":"object","properties":{`+
+				`"group":{"type":"string","description":"the group's key, such as telegram:-1001234567890, with no topic"},`+
+				`"tools":{"type":"array","items":{"type":"string"},"maxItems":16,"description":"full names, <server>.<tool>"}},`+
+				`"required":["group","tools"],"additionalProperties":false}`, r.toolsQuestion, r.setTools),
 	}
 }
 
@@ -288,7 +300,7 @@ func (r Routing) list(ctx context.Context, _ tool.Call) (tool.Result, error) {
 		b.WriteString(tool.WrapExternal(sourceTopics, places) + "\n")
 	}
 	b.WriteString(listHelp)
-	if err := r.listCells(&b); err != nil {
+	if err := r.listShown(&b); err != nil {
 		return tool.Result{}, err
 	}
 	mods, err := r.Modules()

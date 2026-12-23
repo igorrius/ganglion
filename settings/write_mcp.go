@@ -81,7 +81,8 @@ func (f MCPFile) SetPolicies(server string, policies map[string]MCPPolicy) error
 }
 
 // RemoveServer drops the line of name from mcp.servers; a name that is not
-// listed is not an error. An emptied servers: is dropped.
+// listed is not an error. An emptied servers: is dropped, and so are the
+// server's tools on the groups' lines.
 func (f MCPFile) RemoveServer(name string) error {
 	return editDoc(f.Path, func(doc *yaml.Node) error {
 		servers, err := mcpServersNode(doc)
@@ -91,6 +92,7 @@ func (f MCPFile) RemoveServer(name string) error {
 		if _, at := field(servers, name); at >= 0 {
 			servers.Content = slices.Delete(servers.Content, at, at+2)
 		}
+		closeServerTools(doc, name)
 		if len(servers.Content) == 0 {
 			mcp, _ := field(doc.Content[0], keyMCP)
 			if _, at := field(mcp, keyServers); at >= 0 {

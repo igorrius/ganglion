@@ -51,14 +51,27 @@ func (c Connected) Has(_ context.Context, group string) (bool, error) {
 // Cells are the ids of the sensors group's members may read (R-DLV-20);
 // none for a group that is not connected.
 func (c Connected) Cells(group string) ([]string, error) {
+	g, err := c.line(group)
+	return g.Cells, err
+}
+
+// Tools are the remote servers' tools group's members may use (R-DLV-22);
+// none for a group that is not connected.
+func (c Connected) Tools(group string) ([]string, error) {
+	g, err := c.line(group)
+	return g.Tools, err
+}
+
+// line is group's line; an empty one for a group that is not connected.
+func (c Connected) line(group string) (settings.Group, error) {
 	gs, err := c.List()
 	if err != nil {
-		return nil, fmt.Errorf("groups: %w", err)
+		return settings.Group{}, fmt.Errorf("groups: %w", err)
 	}
 	for _, g := range gs {
 		if c.Key(g.Chat) == group {
-			return g.Cells, nil
+			return g, nil
 		}
 	}
-	return nil, nil
+	return settings.Group{}, nil
 }

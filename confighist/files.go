@@ -106,6 +106,11 @@ func (f TelegramFile) SetGroupCells(chat int64, ids []string) error {
 	return f.record("group "+chatOf(chat)+": sensors it may read", func() error { return f.File.SetGroupCells(chat, ids) })
 }
 
+// SetGroupTools writes the remote servers' tools a group may use.
+func (f TelegramFile) SetGroupTools(chat int64, names []string) error {
+	return f.record("group "+chatOf(chat)+": tools it may use", func() error { return f.File.SetGroupTools(chat, names) })
+}
+
 // RemoveGroup removes a group's line.
 func (f TelegramFile) RemoveGroup(chat int64) error {
 	return f.record("group "+chatOf(chat)+": disconnected", func() error { return f.File.RemoveGroup(chat) })

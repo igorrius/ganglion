@@ -73,6 +73,10 @@ type Spec struct {
 	// with mcp.use (R-MCP-4a); the registry leaves it out of Specs and refuses
 	// its calls elsewhere.
 	OnDemand bool
+	// Shareable says the admin may open this admin-only tool to a group's
+	// members (R-DLV-22): it only reads and runs without asking. Call.Shared
+	// says to which group it is open.
+	Shareable bool
 }
 
 // Command is a host command as approved: its argv and the folder it runs in
@@ -162,8 +166,19 @@ type Call struct {
 	// TurnedOn are all the on-demand tools the session turned on so far,
 	// this step's included; mcp.use counts its limits on them (R-MCP-4a).
 	TurnedOn []string
-	Name     string
-	Args     json.RawMessage
+	// Shared are the tools the admin opened to the group the turn's message
+	// came from (R-DLV-22). The agent sets it from the node's file, never from
+	// the model.
+	Shared []string
+	Name   string
+	Args   json.RawMessage
+}
+
+// OpensTo reports whether a member of the call's group may run the tool of s
+// because the admin opened it to that group (R-DLV-22). A scheduled run and a
+// call outside a group open nothing.
+func (c Call) OpensTo(s Spec) bool {
+	return s.Shareable && c.Group != "" && c.Grant == nil && slices.Contains(c.Shared, s.Name)
 }
 
 // Key identifies the call across reruns of its turn: the idempotency key

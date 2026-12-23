@@ -13,6 +13,7 @@ import (
 	"github.com/igorrius/ganglion/modstore"
 	"github.com/igorrius/ganglion/queue/sqlqueue"
 	"github.com/igorrius/ganglion/settings"
+	"github.com/igorrius/ganglion/tool"
 	"github.com/igorrius/ganglion/tool/builtin"
 	"github.com/igorrius/ganglion/transport/telegram"
 	"github.com/samber/do/v2"
@@ -53,6 +54,13 @@ func GroupCells() do.Provider[builtin.GroupCellsFunc] {
 	}
 }
 
+// GroupTools provides the remote servers' tools each group may use (R-DLV-22).
+func GroupTools() do.Provider[builtin.GroupToolsFunc] {
+	return func(i do.Injector) (builtin.GroupToolsFunc, error) {
+		return groups.Connected{List: do.MustInvoke[confighist.TelegramFile](i).Groups, Key: telegram.GroupKey}.Tools, nil
+	}
+}
+
 // GroupActions provides the buttons under a group's request: Allow writes
 // the group's line to the node's file.
 func GroupActions() do.Provider[groups.Actions] {
@@ -90,16 +98,18 @@ func Linking() do.Provider[builtin.Linking] {
 }
 
 // Routing provides the admin's tools for where messages go: destinations,
-// a module's notify_to, the sensors a group may read and disconnecting a
-// group.
+// a module's notify_to, the sensors and tools a group may use and
+// disconnecting a group.
 func Routing() do.Provider[builtin.Routing] {
 	return func(i do.Injector) (builtin.Routing, error) {
 		path := settingsFile(do.MustInvoke[Bootstrap](i))
+		root := i.RootScope() // the registry holds these tools: it is read at the call (Scheduling)
 		return builtin.Routing{
 			Dests:   destinationsFile(i),
 			Groups:  do.MustInvoke[confighist.TelegramFile](i),
 			Topics:  do.MustInvoke[*groups.Store](i),
 			Cells:   do.MustInvoke[*cells.Service](i),
+			Specs:   func(name string) (tool.Spec, bool) { return do.MustInvoke[*tool.Registry](root).Spec(name) },
 			Modules: settings.ModulesFile{Path: path}.Modules,
 			Router:  do.MustInvoke[*modhost.Host](i),
 			Parse:   telegram.ParseConv,

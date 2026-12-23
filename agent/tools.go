@@ -20,8 +20,8 @@ import (
 )
 
 // AdminFunc reports whether a principal is an admin: only admins get
-// tools (design section 4, rule 8), but for cells.shared in a group (R-DLV-20). An error leaves the turn to be
-// handled again; it never counts as "not an admin".
+// tools (design section 4, rule 8), but for cells.shared and the tools opened to a group
+// (R-DLV-20, R-DLV-22). An error leaves the turn to be handled again; it never counts as "not an admin".
 type AdminFunc func(ctx context.Context, principal string) (bool, error)
 
 // maxPlanCalls is the ceiling of plan calls in a turn: they do not spend
@@ -74,7 +74,22 @@ func (a *Agent) toolSpecs(t *turn) []provider.Tool {
 	if t.noTools {
 		return nil
 	}
-	return a.offer(t, a.d.Tools.Specs(t.admin))
+	return a.offer(t, slices.Concat(a.d.Tools.Specs(t.admin), a.d.Tools.SharedSpecs(a.sharedTools(t))))
+}
+
+// sharedTools are the remote servers' tools the admin opened to the turn's
+// group (R-DLV-22); none outside a group. A list that cannot be read opens
+// nothing.
+func (a *Agent) sharedTools(t *turn) []string {
+	if t.msg.Group == "" {
+		return nil
+	}
+	names, err := a.d.GroupTools(t.msg.Group)
+	if err != nil {
+		a.log.Warn("agent: a group's tools not read", "conv", t.event.Conv, "err", err)
+		return nil
+	}
+	return names
 }
 
 // onDemandSpecs are the on-demand tools the session has on at the start of
@@ -364,7 +379,7 @@ func (a *Agent) replaceOlder(ctx context.Context, t *turn, id string) bool {
 // toolCall is the context of the turn's next call.
 func (a *Agent) toolCall(ctx context.Context, t *turn, call provider.ToolCall) tool.Call {
 	return tool.Call{
-		TurnID: t.event.ID, N: t.calls, Conv: t.event.Conv, Transport: t.transport, Group: t.msg.Group, Principal: t.msg.From, Asked: t.asked(),
+		TurnID: t.event.ID, N: t.calls, Conv: t.event.Conv, Transport: t.transport, Group: t.msg.Group, Principal: t.msg.From, Asked: t.asked(), Shared: a.sharedTools(t),
 		Admin: t.admin, Tainted: t.state.Tainted, LocalOnly: t.state.LocalOnly, Grant: t.grant, KnownURL: t.known.has, Depth: t.depth,
 		Speak: a.speaker(ctx, t), On: t.on, TurnedOn: t.state.Tools, Name: call.Name, Args: call.Args, Planned: a.planned(ctx, t.event.Conv),
 	}

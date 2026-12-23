@@ -204,7 +204,16 @@ type Group struct {
 	// Cells are the sensors the group's members may ask about, by cell id;
 	// none when empty (R-DLV-20).
 	Cells []string `yaml:"cells"`
+	// Tools are the remote MCP servers' tools the group's members may use, as
+	// `<server>.<tool>`; none when empty (R-DLV-22).
+	Tools []string `yaml:"tools"`
 }
+
+// MaxGroupTools is the most tools one group may use.
+const MaxGroupTools = 16
+
+// groupToolPattern is the name of a remote server's tool (R-MCP-4).
+var groupToolPattern = regexp.MustCompile(`^[a-z0-9_]{1,24}\.[a-z0-9_]{1,64}$`)
 
 // MaxGroupCells is the most sensors one group may read.
 const MaxGroupCells = 32
@@ -221,7 +230,26 @@ func (g Group) check() (key, reason string) {
 	if g.Role != GroupRoleFamily {
 		return "role", "must be family"
 	}
-	return "cells", checkCells(g.Cells)
+	if reason := checkCells(g.Cells); reason != "" {
+		return "cells", reason
+	}
+	return keyTools, checkGroupTools(g.Tools)
+}
+
+// checkGroupTools says what is wrong with a group's tools; "" when nothing is.
+func checkGroupTools(names []string) string {
+	if len(names) > MaxGroupTools {
+		return "must list at most " + strconv.Itoa(MaxGroupTools) + " tools"
+	}
+	for i, name := range names {
+		if !groupToolPattern.MatchString(name) {
+			return "must list tools of a remote server such as shop.search"
+		}
+		if slices.Contains(names[:i], name) {
+			return "lists a tool twice"
+		}
+	}
+	return ""
 }
 
 // checkCells says what is wrong with a group's sensors; "" when nothing is.

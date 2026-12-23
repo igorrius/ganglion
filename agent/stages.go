@@ -386,8 +386,9 @@ func (a *Agent) annotate(ctx context.Context, t *turn, msgs []provider.Message) 
 // scheduled task's run the line saying its answer is delivered by itself
 // (ruling R41) and the line listing its grant's commands exactly, the
 // person's chosen language, and the conversation's background jobs. A family
-// member's turn gets no notice: it has no tool that acts or sends anything,
-// only cells.shared where the admin allowed it (R-DLV-20); the <external> marks in
+// member's turn gets no notice: it has no tool that changes anything, only
+// cells.shared and the reading tools the admin opened to the group (R-DLV-20,
+// R-DLV-22); the <external> marks in
 // the history and the core rules still say the content is data.
 func (a *Agent) turnLines(ctx context.Context, t *turn) string {
 	loc := a.cfg.Location

@@ -25,7 +25,8 @@ type remoteTool struct {
 
 // Spec implements tool.Handler: admin-only, outside content, confirmed in a
 // tainted session when it has input, never offered in a local-only session,
-// and on demand (R-MCP-4).
+// and on demand (R-MCP-4). Only one the server marks read-only and the admin
+// lets run by itself may be opened to a group (R-DLV-22).
 func (t remoteTool) Spec() tool.Spec { return t.spec }
 
 // Run implements tool.Handler: the call, then its result as outside content.
@@ -49,6 +50,7 @@ func (s *serverConn) handlersOf(tools []Tool) []tool.Handler {
 		out = append(out, remoteTool{hub: s.hub, server: s.cfg.Name, tool: t, spec: tool.Spec{
 			Name: t.Name, Description: describe(s.cfg.Name, t), InputSchema: t.InputSchema,
 			Class: class, Policy: policy, AdminOnly: true, AskTaintedInput: true, OnDemand: true,
+			Shareable: t.ReadOnly && policy == tool.PolicyAuto,
 		}})
 	}
 	return out

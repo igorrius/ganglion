@@ -59,9 +59,12 @@ telegram:
       name: Family
       role: family
       cells: [battery.soc, battery.grid]
+      tools: [shop.search_products]
 ```
 
 `cells` lists the sensors the group's members may ask about, at most 32; without it they see none. You can set it from the chat instead: see [Showing sensors to a group](../using/talking.md#showing-sensors-to-a-group).
+
+`tools` lists the tools of your [MCP servers](../using/mcp.md) the group's members may use, as `<server>.<tool>`, at most 16; without it they have none. Only tools that read and run by themselves work there. See [Opening a server's tools to a group](../using/talking.md#opening-a-servers-tools-to-a-group).
 
 ## agent
 

@@ -11,7 +11,7 @@ Other people reach the bot through groups that you allow.
 There are two roles.
 
 - **admin**: you. In your private chat the agent can use tools, keep memory, run scheduled tasks and change the node.
-- **family**: everyone in a group you have allowed, you included. They get plain conversation: no memory and no tools, except reading the sensors you [show to the group](#showing-sensors-to-a-group).
+- **family**: everyone in a group you have allowed, you included. They get plain conversation: no memory and no tools, except reading the sensors you [show to the group](#showing-sensors-to-a-group) and using the tools you [open to it](#opening-a-servers-tools-to-a-group).
 
 The admin role holds only in your private chat. In a group, nobody can change the node, so words others write there cannot steer the agent into an admin action.
 
@@ -57,6 +57,23 @@ You do not need any of this for a question of your own. When you, the admin, ask
 - Everyone in the group sees the answer, so ask only for what they may know.
 - Name the reading in the message itself. The bot chooses the sensors from your words alone and ignores what others wrote, so a short "and now?" may not be enough.
 - Nobody else gets access by it, and in a group the bot still changes nothing, even for you.
+
+## Opening a server's tools to a group
+
+The tools of the [MCP servers](mcp.md) you connected are yours alone until you open some of them to a group. Ask in your private chat:
+
+```text
+Let the family group search the shop's products and prices
+```
+
+The bot shows a card with the group and every tool by name, and you press Approve once. From the next message, anyone in that group can mention the bot and ask.
+
+- Only tools that read can be opened: the server marks them read-only and their rule is to run by themselves. A tool that changes something, such as a cart, never can.
+- The tools work under **your** account on the server, and everyone in the group sees the answers. Receipts, addresses or a profile are your personal data: open those only if the group may know them.
+- A group can have at most 16 tools. The choice covers the whole group, with all its topics.
+- If you make a tool ask first or never offer it, it closes in the groups too. Disconnecting the server closes all of its tools.
+
+To change the list or close the tools, ask in your private chat again.
 
 ## Topics in groups
 
