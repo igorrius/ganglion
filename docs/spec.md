@@ -393,6 +393,14 @@ Guarantee: **at-least-once + idempotency.**
   that is a string is outside content (R-RUN-13). The admin sets the list from the private chat with
   `group.cells`, which asks once and names every sensor. No scheduled run may use either tool (owner,
   2026-12-23, [ADR-0127](adr/0127-the-admin-names-the-sensors-a-group-may-read.md)).
+- **R-DLV-21.** An admin's own message in a connected group also reads the sensors it asks about, at
+  once, with no press and nothing granted to the group. `cells.shared` then answers those beside the
+  group's own (R-DLV-20): a clean-context check sees the text the admin wrote in this turn and the ids
+  of the home's sensors, nothing else, and picks at most 32. The group's history, a quoted message, a
+  forward and other people's messages are not in its view, and the model that answers cannot name a
+  sensor. If the pick fails, only the group's own sensors are read. Sensors only, current values only;
+  the answer is in the group, for everyone there to read. Nobody becomes an admin by it (R-POL-10)
+  ([ADR-0128](adr/0128-an-admins-own-question-in-a-group-reads-the-sensors-it-asks-about.md)).
 
 ### 7.2. Conversations, history and the agent loop
 
@@ -1103,7 +1111,8 @@ human); module install — tests + reviewer + admin.
   admin included, acts with the group's role, so the node is never changed from a group and text
   others wrote in a shared history cannot steer the agent into an admin's action
   ([ADR-0076](adr/0076-telegram-groups-and-the-addressing-rule.md)). The one tool a group may have reads
-  the sensors the admin named for it (R-DLV-20).
+  the sensors the admin named for it (R-DLV-20) and those the admin's own message there asks about
+  (R-DLV-21).
 
 The rest of the baseline is in
 [ADR-0031](adr/0031-agent-security-baseline.md): no data out
@@ -1220,7 +1229,7 @@ undone with `git revert`.
 | Prompt injection | Confirmation of side effects; external text is data; tainted sessions, the clean-context check and grants (R-POL-6–8); the `web.fetch` URL rule (R-WEB-2); [ADR-0031](adr/0031-agent-security-baseline.md) | P1 |
 | Secret leakage | The model never sees secrets; modules get them via `secret.get` per manifest, from the encrypted store or the environment (R-CFG-9); secrets are redacted before the journal and logs, and the Bot API token is never logged | P1 |
 | A stranger messages the bot | `allowed` table with roles: the admin installs modules, others only ask; in M3b a `family` member gets conversation with no tools and no memory, and the family bot migration (M7) decides family access | P1 |
-| A group chat reaches the bot | Only a group listed under `telegram.groups`, connected by the admin's press, and only a message that addresses the bot (R-DLV-16, R-DLV-17); its members get the role `family`; nobody has the admin role in a group (R-POL-10), and its one tool reads the sensors the admin named for it (R-DLV-20); [ADR-0076](adr/0076-telegram-groups-and-the-addressing-rule.md) | P1 |
+| A group chat reaches the bot | Only a group listed under `telegram.groups`, connected by the admin's press, and only a message that addresses the bot (R-DLV-16, R-DLV-17); its members get the role `family`; nobody has the admin role in a group (R-POL-10), and its one tool reads the sensors the admin named for it (R-DLV-20) or asks about there (R-DLV-21); [ADR-0076](adr/0076-telegram-groups-and-the-addressing-rule.md) | P1 |
 | A remote MCP server steers the agent or takes the admin's access | Its results are outside content and taint the session; its tool list is approved by the admin and pinned by a fingerprint; every tool not marked read-only asks; credentials stay in the store, sent only to the server's origin (R-MCP-4–8, [ADR-0097](adr/0097-connect-remote-mcp-servers-from-the-chat-with-an-own-client.md)) | P1 |
 | A replaced intake page takes a secret | The page is versioned and frozen; the node checks the hosted page against the copy in its release before every secret request and stops on a mismatch (R-INT-3, [ADR-0098](adr/0098-hand-values-over-from-the-chat-through-a-pinned-static-page.md)) | P1 |
 | Diagnostics expose the node | `ganglion mcp` opens no port: it runs over stdio and relies on the platform's authentication; read access to the data directory is read access to all history | P1 |

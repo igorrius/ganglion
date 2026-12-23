@@ -73,6 +73,10 @@ func TestConnectAGroupThroughTheCard(t *testing.T) {
 		if len(r.Tools) == 0 {
 			return providertest.Answer{Text: "answer without tools"}
 		}
+		if len(r.Tools) == 1 {
+			f, _ := r.Tools[0]["function"].(map[string]any)
+			return providertest.Answer{Text: fmt.Sprint("answer with ", f["name"], " alone")}
+		}
 		return providertest.Answer{Text: "answer with tools"}
 	})
 	cmd := n.start(t)
@@ -151,10 +155,11 @@ func TestConnectAGroupThroughTheCard(t *testing.T) {
 		t.Fatalf("an unaddressed message was answered: %+v", sentTo(n, familyID))
 	}
 
-	// 7. The admin in the group is offered no tools either (R-POL-10).
+	// 7. The admin in the group is offered none of the admin's tools (R-POL-10),
+	// only the sensors' (R-DLV-21).
 	ask(adminID, "Admin", "@test_bot status please")
 	waitFor(t, n, "the admin's answer in the group", func() bool { return len(sentTo(n, familyID)) == 3 })
-	if got := sentTo(n, familyID)[2].Text; got != "answer without tools" {
+	if got := sentTo(n, familyID)[2].Text; got != "answer with cells.shared alone" {
 		t.Fatalf("the admin's turn in a group: %q", got)
 	}
 }

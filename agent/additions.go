@@ -165,6 +165,9 @@ func (a *Agent) join(ctx context.Context, t *turn, msgs, added []provider.Messag
 		}
 		msgs, added = append(msgs, user), append(added, user)
 		t.kept = append(t.kept, user)
+		if own := ownWords(add.msg); own != "" {
+			t.more = append(t.more, own)
+		}
 		t.taken = append(t.taken, add.id)
 		t.msg.Ref = add.msg.Ref
 		t.refs = append(t.refs, add.msg.Ref)

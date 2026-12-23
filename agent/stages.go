@@ -95,7 +95,26 @@ func (a *Agent) setAdmin(ctx context.Context, t *turn) error {
 		return fmt.Errorf("agent: role of %s: %w", t.msg.From, err)
 	}
 	t.admin = admin && t.msg.Group == ""
+	t.adminInGroup = admin && t.msg.Group != "" && t.event.Kind == event.KindMessage
 	return nil
+}
+
+// asked is what an admin asked in their own words in a group (R-DLV-21): the
+// text of the turn's message and of its additions, and nothing somebody else
+// wrote, so no forward, no quote and no history. "" in every other turn.
+func (t *turn) asked() string {
+	if !t.adminInGroup {
+		return ""
+	}
+	return strings.TrimSpace(strings.Join(append([]string{ownWords(t.msg)}, t.more...), "\n"))
+}
+
+// ownWords is the text the sender of m wrote; "" for a forward.
+func ownWords(m event.Message) string {
+	if m.Forwarded {
+		return ""
+	}
+	return strings.TrimSpace(m.Text)
 }
 
 // noteLanguage records the language the channel reports for the sender. A failure is logged and

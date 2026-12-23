@@ -113,6 +113,11 @@ restart. A group's turn has no admin and so no admin's tool; when the
 group's line lists sensors, the model is offered `cells.shared`, which
 reads those and nothing else (R-DLV-20,
 [ADR-0127](../adr/0127-the-admin-names-the-sensors-a-group-may-read.md)).
+When the message is an admin's own, the tool is offered in any connected
+group and also reads the sensors that message asks about: the clean-context
+check picks them from the admin's words and the sensors' ids alone, so the
+shared history has no say (R-DLV-21,
+[ADR-0128](../adr/0128-an-admins-own-question-in-a-group-reads-the-sensors-it-asks-about.md)).
 
 ```mermaid
 sequenceDiagram

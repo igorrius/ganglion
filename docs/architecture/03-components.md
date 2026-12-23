@@ -146,6 +146,7 @@ flowchart TB
     tools <--> memory
     loop --> memory
     memory --> guard
+    tools -- "cells.shared: the sensors an<br/>admin's group message asks about" --> guard
     loop --> review
     review --> memory
     review --> router

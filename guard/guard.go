@@ -128,32 +128,39 @@ func (g *Guard) CheckPersona(ctx context.Context, persona string) (Verdict, erro
 	return v, err
 }
 
-// check asks the check purpose's models in the router's order until one answers:
-// the fixed prompt, the text wrapped as data, no tools, no history.
+// check asks one question about data: the fixed prompt, the text wrapped as
+// data, no tools, no history.
 func (g *Guard) check(ctx context.Context, prompt, source, data string) (Verdict, error) {
-	unavailable := Verdict{Reason: ReasonUnavailable}
+	answer, ok, err := g.answer(ctx, []provider.Message{
+		{Role: provider.RoleSystem, Content: prompt},
+		{Role: provider.RoleUser, Content: tool.WrapExternal(source, data)},
+	})
+	if err != nil || !ok {
+		return Verdict{Reason: ReasonUnavailable}, err
+	}
+	return Parse(answer), nil
+}
+
+// answer asks the check purpose's models in the router's order until one
+// answers; ok is false when none did. The error is only the context's.
+func (g *Guard) answer(ctx context.Context, msgs []provider.Message) (answer string, ok bool, err error) {
 	if err := ctx.Err(); err != nil {
-		return unavailable, err
+		return "", false, err
 	}
 	cands, err := g.router.Route(ctx, router.TaskReq{Purpose: router.PurposeCheck})
 	if err != nil {
 		g.log.Warn("guard: no model for the check", "err", err)
-		return unavailable, nil
-	}
-	msgs := []provider.Message{
-		{Role: provider.RoleSystem, Content: prompt},
-		{Role: provider.RoleUser, Content: tool.WrapExternal(source, data)},
+		return "", false, nil
 	}
 	for _, c := range cands {
 		if err := ctx.Err(); err != nil {
-			return unavailable, err
+			return "", false, err
 		}
-		answer, ok := g.ask(ctx, c, msgs)
-		if ok {
-			return Parse(answer), nil
+		if answer, ok := g.ask(ctx, c, msgs); ok {
+			return answer, true, nil
 		}
 	}
-	return unavailable, ctx.Err()
+	return "", false, ctx.Err()
 }
 
 // ask makes one call to candidate c; ok is false when it did not answer.
@@ -195,16 +202,11 @@ func errorKind(err error) string {
 // else is not OK (ReasonUnparseable); a "not OK" without a reason gets
 // ReasonNone.
 func Parse(answer string) Verdict {
-	s := strings.TrimSpace(answer)
-	s = strings.TrimPrefix(s, "```json")
-	s = strings.TrimPrefix(s, "```")
-	s = strings.TrimSpace(strings.TrimSuffix(s, "```"))
 	var raw struct {
 		OK     *bool   `json:"ok"`
 		Reason *string `json:"reason"`
 	}
-	dec := json.NewDecoder(strings.NewReader(s))
-	if err := dec.Decode(&raw); err != nil || raw.OK == nil || strings.TrimSpace(s[dec.InputOffset():]) != "" {
+	if !oneObject(answer, &raw) || raw.OK == nil {
 		return Verdict{Reason: ReasonUnparseable}
 	}
 	v := Verdict{OK: *raw.OK}
@@ -215,4 +217,15 @@ func Parse(answer string) Verdict {
 		v.Reason = ReasonNone
 	}
 	return v
+}
+
+// oneObject decodes into v an answer that is one JSON object, alone or in a
+// code fence, and reports whether it was.
+func oneObject(answer string, v any) bool {
+	s := strings.TrimSpace(answer)
+	s = strings.TrimPrefix(s, "```json")
+	s = strings.TrimPrefix(s, "```")
+	s = strings.TrimSpace(strings.TrimSuffix(s, "```"))
+	dec := json.NewDecoder(strings.NewReader(s))
+	return dec.Decode(v) == nil && strings.TrimSpace(s[dec.InputOffset():]) == ""
 }
