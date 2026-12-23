@@ -12,11 +12,12 @@ import (
 const (
 	checkFact    = "fact"
 	checkPersona = "persona"
+	checkSensors = "sensors"
 )
 
 func newVerdicts() metric.Int64Counter {
 	c, _ := otel.Meter("ganglion/guard").Int64Counter("ganglion.guard.verdicts",
-		metric.WithDescription("Clean-context checks, by check (fact, persona) and verdict (ok, refused, unparseable, unavailable)."))
+		metric.WithDescription("Clean-context checks, by check (fact, persona, sensors) and verdict (ok, refused, unparseable, unavailable)."))
 	return c
 }
 

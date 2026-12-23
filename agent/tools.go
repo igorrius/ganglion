@@ -108,10 +108,14 @@ func (a *Agent) offer(t *turn, specs []tool.Spec) []provider.Tool {
 }
 
 // sharesCells reports whether the turn's group may read any sensor
-// (R-DLV-20). A list that cannot be read offers nothing.
+// (R-DLV-20), or an admin asks there, who may read what they ask about
+// (R-DLV-21). A list that cannot be read offers nothing.
 func (a *Agent) sharesCells(t *turn) bool {
 	if t.msg.Group == "" {
 		return false
+	}
+	if t.asked() != "" {
+		return true
 	}
 	ids, err := a.d.GroupCells(t.msg.Group)
 	if err != nil {
@@ -360,7 +364,7 @@ func (a *Agent) replaceOlder(ctx context.Context, t *turn, id string) bool {
 // toolCall is the context of the turn's next call.
 func (a *Agent) toolCall(ctx context.Context, t *turn, call provider.ToolCall) tool.Call {
 	return tool.Call{
-		TurnID: t.event.ID, N: t.calls, Conv: t.event.Conv, Transport: t.transport, Group: t.msg.Group, Principal: t.msg.From,
+		TurnID: t.event.ID, N: t.calls, Conv: t.event.Conv, Transport: t.transport, Group: t.msg.Group, Principal: t.msg.From, Asked: t.asked(),
 		Admin: t.admin, Tainted: t.state.Tainted, LocalOnly: t.state.LocalOnly, Grant: t.grant, KnownURL: t.known.has, Depth: t.depth,
 		Speak: a.speaker(ctx, t), On: t.on, TurnedOn: t.state.Tools, Name: call.Name, Args: call.Args, Planned: a.planned(ctx, t.event.Conv),
 	}

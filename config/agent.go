@@ -17,6 +17,7 @@ import (
 	"github.com/igorrius/ganglion/edgeadmin"
 	"github.com/igorrius/ganglion/files"
 	"github.com/igorrius/ganglion/groups"
+	"github.com/igorrius/ganglion/guard"
 	"github.com/igorrius/ganglion/host"
 	"github.com/igorrius/ganglion/internal/buildinfo"
 	bgjobs "github.com/igorrius/ganglion/jobs"
@@ -211,7 +212,7 @@ func toolHandlers(i do.Injector) []tool.Handler {
 		builtin.NewCellsGet(cs, time.Now),
 		builtin.NewCellsList(cs, time.Now),
 		builtin.NewCellsSet(cs),
-		builtin.NewCellsShared(cs, do.MustInvoke[builtin.GroupCellsFunc](i), time.Now),
+		builtin.NewCellsShared(cs, do.MustInvoke[builtin.GroupCellsFunc](i), do.MustInvoke[*guard.Guard](i).PickSensors, time.Now),
 		builtin.NewScheduleCreate(do.MustInvoke[builtin.Scheduling](i)),
 		builtin.NewScheduleList(do.MustInvoke[builtin.Scheduling](i)),
 		builtin.NewScheduleDelete(do.MustInvoke[builtin.Scheduling](i)),

@@ -102,6 +102,10 @@ battery's charge:
 
 Take only the sensors the owner asked for. In the group, `cells.shared` then reads them.
 
+This is for the other members. The owner's own question in a connected group needs no list: the
+sensors their message names are read for that answer. Offer `group.cells` when others should be
+able to ask too.
+
 ## What not to promise
 
 - Reading a group's history, or everything said in it.

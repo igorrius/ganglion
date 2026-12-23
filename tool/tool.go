@@ -137,7 +137,11 @@ type Call struct {
 	Group     string // the group chat the turn's message came from; "" in a private chat and a scheduled run
 	Principal string
 	Admin     bool
-	Tainted   bool   // the session's taint before this call
+	Tainted   bool // the session's taint before this call
+	// Asked is an admin's own words in the turn, when the admin wrote them in a
+	// group (R-DLV-21); "" in every other turn. The agent sets it from the
+	// message, never from the model.
+	Asked     string
 	LocalOnly bool   // the session holds a local-only skill's data (R-RTR-4)
 	Grant     *Grant // non-nil only in a scheduled task's turn
 	Depth     int    // R-AGT-4

@@ -93,6 +93,11 @@ type turn struct {
 	// additions and the earlier answers the person read, in order (R-LIVE-5,
 	// R-LIVE-6).
 	kept []provider.Message
+	// adminInGroup says an admin wrote the group message the turn answers. It
+	// gives no admin role (R-POL-10): only their own words count (R-DLV-21).
+	adminInGroup bool
+	// more are the person's own words in the additions the turn took.
+	more []string
 	// quotes are the earlier answers sent so far (R-LIVE-5).
 	quotes int
 	// refs are the person's messages this turn answers, its own first, as each

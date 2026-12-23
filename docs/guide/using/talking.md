@@ -48,6 +48,16 @@ The bot shows a card with the group and the exact sensors, and you press Approve
 
 To change the list or stop showing sensors, ask in your private chat again.
 
+You do not need any of this for a question of your own. When you, the admin, ask in a connected group, the bot reads the sensors your message asks about and answers there at once:
+
+```text
+@your_bot how charged is the battery?
+```
+
+- Everyone in the group sees the answer, so ask only for what they may know.
+- Name the reading in the message itself. The bot chooses the sensors from your words alone and ignores what others wrote, so a short "and now?" may not be enough.
+- Nobody else gets access by it, and in a group the bot still changes nothing, even for you.
+
 ## Topics in groups
 
 In a group with topics (a forum), the node remembers the topic titles. In your private chat you can give a place a name:

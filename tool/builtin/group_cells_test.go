@@ -23,6 +23,14 @@ func sharedWith(ids ...string) builtin.GroupCellsFunc {
 	}
 }
 
+// noPick is a PickSensorsFunc for calls that must not choose anything.
+func noPick(t *testing.T) builtin.PickSensorsFunc {
+	return func(context.Context, string, []string) ([]string, error) {
+		t.Error("sensors were picked for a call no admin asked for")
+		return nil, nil
+	}
+}
+
 // R-DLV-20: cells.shared answers the group's sensors and nothing else, not
 // even a switch somebody put on the list by hand; a string value is outside
 // content.
@@ -35,14 +43,14 @@ func TestCellsSharedReadsOnlyTheGroupsSensors(t *testing.T) {
 	c := call(builtin.CellsSharedTool, `{}`)
 	c.Admin, c.Group = false, forum
 
-	res, err := builtin.NewCellsShared(s, sharedWith("demo-reader.soc", "load.boiler", "gone.cell"), now).Run(context.Background(), c)
+	res, err := builtin.NewCellsShared(s, sharedWith("demo-reader.soc", "load.boiler", "gone.cell"), noPick(t), now).Run(context.Background(), c)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := `[{"id":"demo-reader.soc","value":78,"age_s":90}]`; res.Text != want || res.External {
 		t.Fatalf("got %s (external %v), want %s", res.Text, res.External, want)
 	}
-	res, err = builtin.NewCellsShared(s, sharedWith("demo-reader.mode"), now).Run(context.Background(), c)
+	res, err = builtin.NewCellsShared(s, sharedWith("demo-reader.mode"), noPick(t), now).Run(context.Background(), c)
 	if err != nil || !res.External || strings.Contains(res.Text, "soc") {
 		t.Fatalf("a text value: %+v, %v", res, err)
 	}
@@ -54,7 +62,7 @@ func TestCellsSharedReadsOnlyTheGroupsSensors(t *testing.T) {
 func TestCellsSharedRefusesElsewhere(t *testing.T) {
 	clock := cellsNow
 	s := sensorCells(t, &clock)
-	h := builtin.NewCellsShared(s, sharedWith("demo-reader.soc"), time.Now)
+	h := builtin.NewCellsShared(s, sharedWith("demo-reader.soc"), noPick(t), time.Now)
 	for _, group := range []string{"", "telegram:-1002"} {
 		c := call(builtin.CellsSharedTool, `{}`)
 		c.Group = group
@@ -62,7 +70,7 @@ func TestCellsSharedRefusesElsewhere(t *testing.T) {
 			t.Errorf("group %q: %+v, %v", group, res, err)
 		}
 	}
-	broken := builtin.NewCellsShared(s, func(string) ([]string, error) { return nil, errors.New("bad file") }, time.Now)
+	broken := builtin.NewCellsShared(s, func(string) ([]string, error) { return nil, errors.New("bad file") }, noPick(t), time.Now)
 	c := call(builtin.CellsSharedTool, `{}`)
 	c.Group = forum
 	if _, err := broken.Run(context.Background(), c); err == nil {
@@ -70,6 +78,80 @@ func TestCellsSharedRefusesElsewhere(t *testing.T) {
 	}
 	if err := tool.CheckArgs(h.Spec(), json.RawMessage(`{"group":"`+forum+`"}`)); err == nil {
 		t.Error("cells.shared takes a group from the model")
+	}
+}
+
+// R-DLV-21: for an admin's own message the tool also reads the sensors picked
+// for it, out of the home's sensors alone, beside the group's own list. With a
+// failed pick the group's own stay; without them it is an error.
+func TestCellsSharedReadsWhatTheAdminAsksAbout(t *testing.T) {
+	clock := cellsNow
+	s := sensorCells(t, &clock)
+	report(t, s, &clock, "demo-reader.soc", "78", cellsNow)
+	report(t, s, &clock, "demo-reader.mode", `"grid-tied"`, cellsNow)
+	now := func() time.Time { return cellsNow }
+	picks := func(err error, picked ...string) builtin.PickSensorsFunc {
+		return func(_ context.Context, message string, ids []string) ([]string, error) {
+			if message != "how charged is it?" || slices.Contains(ids, "load.boiler") || !slices.Contains(ids, "demo-reader.soc") {
+				t.Errorf("picked for %q out of %q", message, ids)
+			}
+			return picked, err
+		}
+	}
+	for name, tc := range map[string]struct {
+		shown []string
+		pick  builtin.PickSensorsFunc
+		want  []string // nil: an error
+	}{
+		"no list":                    {nil, picks(nil, "demo-reader.soc"), []string{"demo-reader.soc"}},
+		"beside the list":            {[]string{"demo-reader.mode"}, picks(nil, "demo-reader.soc"), []string{"demo-reader.mode", "demo-reader.soc"}},
+		"a switch":                   {nil, picks(nil, "load.boiler", "demo-reader.soc"), []string{"demo-reader.soc"}},
+		"no pick, a list":            {[]string{"demo-reader.mode"}, picks(errors.New("no model")), []string{"demo-reader.mode"}},
+		"no pick, no list":           {nil, picks(errors.New("no model")), nil},
+		"asks about nothing, a list": {[]string{"demo-reader.mode"}, picks(nil), []string{"demo-reader.mode"}},
+		"asks about nothing":         {nil, picks(nil), nil},
+	} {
+		c := call(builtin.CellsSharedTool, `{}`)
+		c.Admin, c.Group, c.Asked = false, forum, "how charged is it?"
+		res, err := builtin.NewCellsShared(s, sharedWith(tc.shown...), tc.pick, now).Run(context.Background(), c)
+		if (err != nil) != (tc.want == nil) {
+			t.Errorf("%s: %+v, %v", name, res, err)
+			continue
+		}
+		var got []struct{ ID string }
+		if err == nil {
+			if err := json.Unmarshal([]byte(res.Text), &got); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var ids []string
+		for _, g := range got {
+			ids = append(ids, g.ID)
+		}
+		slices.Sort(ids)
+		if !slices.Equal(ids, tc.want) {
+			t.Errorf("%s: read %q, want %q", name, ids, tc.want)
+		}
+	}
+}
+
+// Abuse: an admin's words widen nothing outside a group, in a scheduled run or
+// in a local-only session.
+func TestCellsSharedPicksOnlyInAnAdminsGroupTurn(t *testing.T) {
+	clock := cellsNow
+	h := builtin.NewCellsShared(sensorCells(t, &clock), sharedWith(), noPick(t), time.Now)
+	for name, change := range map[string]func(*tool.Call){
+		"a private chat":       func(c *tool.Call) { c.Group = "" },
+		"a scheduled run":      func(c *tool.Call) { c.Grant = &tool.Grant{Tools: []string{builtin.CellsSharedTool}} },
+		"a local-only session": func(c *tool.Call) { c.LocalOnly = true },
+		"another person":       func(c *tool.Call) { c.Asked = "" },
+	} {
+		c := call(builtin.CellsSharedTool, `{}`)
+		c.Group, c.Asked = forum, "everything"
+		change(&c)
+		if res, err := h.Run(context.Background(), c); !errors.Is(err, tool.ErrForbidden) {
+			t.Errorf("%s: %+v, %v", name, res, err)
+		}
 	}
 }
 
