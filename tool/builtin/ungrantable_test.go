@@ -8,6 +8,16 @@ func TestLanguageSetCannotBeGranted(t *testing.T) {
 	}
 }
 
+// cells.shared answers a group's message and group.cells is the admin's word in
+// a chat: a task is neither.
+func TestGroupCellToolsCannotBeGranted(t *testing.T) {
+	for _, name := range []string{CellsSharedTool, toolGroupCells} {
+		if !ungrantable(name) {
+			t.Fatalf("a task can be granted %s", name)
+		}
+	}
+}
+
 // A task may be granted host.exec: its read commands run there, and the
 // tool refuses any other until a grant lists its exact commands (task 9).
 func TestHostExecCanBeGranted(t *testing.T) {

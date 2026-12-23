@@ -48,7 +48,7 @@ func TestDirectivesInSystemPrompt(t *testing.T) {
 		"for the developers of ganglion":     "write it for the developers of ganglion: name the version you run",
 		"memory writes are checked":          "A separate check reads every write and may hold it back",
 		"no claim for a held-back fact":      "never say \"remembered\" for a fact that was held back",
-		"no devices yet, said truthfully":    "you cannot act on devices",
+		"devices, said truthfully":           "never say that no device is connected",
 	} {
 		if !strings.Contains(first, phrase) {
 			t.Errorf("%s: %q is missing", directive, phrase)

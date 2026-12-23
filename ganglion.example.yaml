@@ -66,6 +66,7 @@ telegram:
   #   - chat: -1001234567890
   #     name: Family
   #     role: family
+  #     cells: [battery.soc] # the sensors its members may ask about; none by default
 
 agent:
   # The directory of the agent's persona and memory.

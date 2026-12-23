@@ -58,7 +58,10 @@ telegram:
     - chat: -1001234567890
       name: Family
       role: family
+      cells: [battery.soc, battery.grid]
 ```
+
+`cells` lists the sensors the group's members may ask about, at most 32; without it they see none. You can set it from the chat instead: see [Showing sensors to a group](../using/talking.md#showing-sensors-to-a-group).
 
 ## agent
 

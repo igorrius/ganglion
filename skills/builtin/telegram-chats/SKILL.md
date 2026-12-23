@@ -1,6 +1,6 @@
 ---
 name: telegram-chats
-description: Read before you send anything to a Telegram group or topic, set where a module's messages go, or answer what you can do in a group
+description: Read before you send anything to a Telegram group or topic, set where a module's messages go, show a sensor to a group, or answer what you can do in a group
 ---
 Read this before you send anything to a group, set where a module's messages go, or tell the
 owner what you can or cannot do in a group. It says how the node's Telegram side works, so you
@@ -89,9 +89,23 @@ another place. `destination.remove` is refused while a module uses the name, and
 `group.disconnect` while a destination points at the group: the answer names what holds it;
 change that first, then repeat.
 
+## Showing sensors to a group
+
+A group's members see none of the home's sensors until the owner names them, even when a module
+posts there. When the owner wants the group to be able to ask about something, such as the
+battery's charge:
+
+1. Find the sensors with `cells.list` and the group with `destination.list`, which also shows the
+   sensors each group has now.
+2. Call `group.cells` once, with the group's own key (no topic: the list is for the whole group)
+   and the whole list. It replaces the old one, so keep the sensors that are there already.
+
+Take only the sensors the owner asked for. In the group, `cells.shared` then reads them.
+
 ## What not to promise
 
 - Reading a group's history, or everything said in it.
-- Tools for a group's members: today a group gets conversation only.
+- Tools for a group's members beyond reading the sensors shown to them: they cannot switch or
+  change anything.
 - A list of every topic of a forum.
 - Reactions in a group.

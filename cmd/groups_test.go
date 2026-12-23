@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"syscall"
 	"testing"
@@ -115,7 +116,7 @@ func TestConnectAGroupThroughTheCard(t *testing.T) {
 		return err == nil && len(gs) == 2
 	})
 	gs, _ := file.Groups()
-	if gs[1] != (settings.Group{Chat: familyID, Name: "Family", Role: settings.GroupRoleFamily}) {
+	if !reflect.DeepEqual(gs[1], settings.Group{Chat: familyID, Name: "Family", Role: settings.GroupRoleFamily}) {
 		t.Fatalf("groups %+v", gs)
 	}
 	waitFor(t, n, "the card to say connected", func() bool {

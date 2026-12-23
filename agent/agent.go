@@ -19,6 +19,7 @@ import (
 	"github.com/igorrius/ganglion/status"
 	"github.com/igorrius/ganglion/texts"
 	"github.com/igorrius/ganglion/tool"
+	"github.com/igorrius/ganglion/tool/builtin"
 	"github.com/igorrius/ganglion/tool/pending"
 	"github.com/igorrius/ganglion/turns"
 	"github.com/igorrius/ganglion/update"
@@ -150,6 +151,8 @@ type Deps struct {
 	// Cells are read by /cells and its History button (R-RUN-11); NoCells
 	// when unset.
 	Cells CellsView
+	// GroupCells are the sensors a group may read (R-DLV-20); none when unset.
+	GroupCells builtin.GroupCellsFunc
 	// Buttons stores the History buttons of /cells; NoButtons, and no buttons,
 	// when unset.
 	Buttons Buttons
@@ -283,6 +286,9 @@ func withOwnModules(d Deps) Deps {
 	}
 	if d.Buttons == nil {
 		d.Buttons = NoButtons{}
+	}
+	if d.GroupCells == nil {
+		d.GroupCells = func(string) ([]string, error) { return nil, nil }
 	}
 	if d.Cells == nil {
 		d.Cells = NoCells{}

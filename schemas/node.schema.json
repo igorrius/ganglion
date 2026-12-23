@@ -535,7 +535,14 @@
       "properties": {
         "chat": { "description": "Telegram's id of the group, a negative number.", "type": "integer", "exclusiveMaximum": 0 },
         "name": { "description": "For people: the group's title when it was connected.", "type": "string" },
-        "role": { "description": "What the group's members may do: family, which is conversation with no tools.", "type": "string", "enum": ["family"] }
+        "role": { "description": "What the group's members may do: family, which is conversation, and reading the sensors in cells.", "type": "string", "enum": ["family"] },
+        "cells": {
+          "description": "The sensors the group's members may ask about, by cell id; missing means none (R-DLV-20).",
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z0-9_-]+)*$" }
+        }
       }
     },
     "mcp": {

@@ -3,6 +3,7 @@ package settings
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 
 	"go.yaml.in/yaml/v3"
@@ -26,10 +27,11 @@ func (f TelegramFile) Groups() ([]Group, error) {
 }
 
 // SetGroup writes g as the line of g.Chat under telegram.groups, adding it
-// at the end when it is missing. The rest of the file keeps its comments
+// at the end when it is missing. The sensors on the line stay as they are:
+// SetGroupCells changes them. The rest of the file keeps its comments
 // and order.
 func (f TelegramFile) SetGroup(g Group) error {
-	if key, reason := g.check(); key != "" {
+	if key, reason := g.check(); reason != "" {
 		return fmt.Errorf("settings: group %d: %s %s", g.Chat, key, reason)
 	}
 	return editDoc(f.Path, func(doc *yaml.Node) error {
@@ -45,6 +47,40 @@ func (f TelegramFile) SetGroup(g Group) error {
 		setScalar(item, "chat", strconv.FormatInt(g.Chat, 10), tagInt)
 		setScalar(item, "name", g.Name, tagStr)
 		setScalar(item, "role", g.Role, tagStr)
+		return nil
+	})
+}
+
+// SetGroupCells writes the sensors the group of chat may read; none removes
+// the key. A chat that is not listed is an error: a group is connected
+// before anything is shown to it.
+func (f TelegramFile) SetGroupCells(chat int64, ids []string) error {
+	if reason := checkCells(ids); reason != "" {
+		return fmt.Errorf("settings: group %d: cells %s", chat, reason)
+	}
+	return editDoc(f.Path, func(doc *yaml.Node) error {
+		seq, err := groupsNode(doc)
+		if err != nil {
+			return err
+		}
+		item := groupLine(seq, chat)
+		if item == nil {
+			return fmt.Errorf("settings: group %d is not connected", chat)
+		}
+		if len(ids) == 0 {
+			if v, at := field(item, "cells"); v != nil {
+				item.Content = slices.Delete(item.Content, at, at+2)
+			}
+			return nil
+		}
+		list, err := child(item, "cells", yaml.SequenceNode, tagSeq)
+		if err != nil {
+			return err
+		}
+		list.Content = nil
+		for _, id := range ids {
+			list.Content = append(list.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: tagStr, Value: id})
+		}
 		return nil
 	})
 }

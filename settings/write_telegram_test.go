@@ -3,6 +3,8 @@ package settings_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,7 +29,7 @@ func TestSetGroupAddsALineAndKeepsTheRest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0] != family(-1001, "Family: the \"best\" #1") {
+	if len(got) != 1 || !reflect.DeepEqual(got[0], family(-1001, "Family: the \"best\" #1")) {
 		t.Fatalf("groups = %+v", got)
 	}
 	out, _ := os.ReadFile(path)
@@ -106,10 +108,54 @@ func TestBadGroupLinesNameThePath(t *testing.T) {
 		"telegram:\n  groups:\n    - {chat: -1, role: admin}\n":                                  "telegram.groups[0].role",
 		"telegram:\n  groups:\n    - {chat: -1}\n":                                               "telegram.groups[0].role",
 		"telegram:\n  groups:\n    - {chat: -1, role: family}\n    - {chat: -1, role: family}\n": "telegram.groups[1].chat",
+		"telegram:\n  groups:\n    - {chat: -1, role: family, cells: [\"Bad id\"]}\n":            "telegram.groups[0].cells",
 	} {
 		_, err := settings.Parse([]byte(src))
 		if err == nil || !strings.Contains(err.Error(), "ganglion.yaml: "+path+":") {
 			t.Errorf("%q: err = %v; want path %s", src, err, path)
 		}
+	}
+}
+
+// R-DLV-20: a group's sensors are written to its line, survive a new Allow
+// and go away with an empty list; a bad list or a group nobody connected
+// changes nothing.
+func TestSetGroupCells(t *testing.T) {
+	path := filepath.Join(t.TempDir(), settings.FileName)
+	src := "telegram:\n  groups:\n    - chat: -1001 # ours\n      name: A\n      role: family\n"
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := settings.TelegramFile{Path: path}
+	want := []string{"battery.soc", "null"}
+	if err := f.SetGroupCells(-1001, want); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetGroup(family(-1001, "B")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.Groups()
+	if err != nil || len(got) != 1 || got[0].Name != "B" || !slices.Equal(got[0].Cells, want) {
+		t.Fatalf("groups = %+v, err = %v", got, err)
+	}
+	for name, bad := range map[string]error{
+		"an id with a space": f.SetGroupCells(-1001, []string{"battery soc"}),
+		"twice":              f.SetGroupCells(-1001, []string{"a", "a"}),
+		"too many":           f.SetGroupCells(-1001, make([]string, settings.MaxGroupCells+1)),
+		"not connected":      f.SetGroupCells(-1002, want),
+	} {
+		if bad == nil {
+			t.Errorf("%s was written", name)
+		}
+	}
+	if got, _ := f.Groups(); !slices.Equal(got[0].Cells, want) {
+		t.Fatalf("a refused list changed the line: %+v", got)
+	}
+	if err := f.SetGroupCells(-1001, nil); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := os.ReadFile(path)
+	if strings.Contains(string(out), "cells") || !strings.Contains(string(out), "# ours") {
+		t.Fatalf("the file:\n%s", out)
 	}
 }

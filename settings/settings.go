@@ -8,6 +8,8 @@ import (
 	"github.com/igorrius/ganglion/bus"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"time"
 )
 
@@ -199,10 +201,19 @@ type Group struct {
 	Name string `yaml:"name"`
 	// Role is what the group's members may do: family.
 	Role string `yaml:"role"`
+	// Cells are the sensors the group's members may ask about, by cell id;
+	// none when empty (R-DLV-20).
+	Cells []string `yaml:"cells"`
 }
 
-// check says what is wrong with the line: the key and the reason; "" when
-// nothing is.
+// MaxGroupCells is the most sensors one group may read.
+const MaxGroupCells = 32
+
+// cellIDPattern is the shape of a cell's id, as cells.Service checks it.
+var cellIDPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*(\.[a-z0-9_-]+)*$`)
+
+// check says what is wrong with the line: the key and the reason; an empty
+// reason when nothing is.
 func (g Group) check() (key, reason string) {
 	if g.Chat >= 0 {
 		return "chat", "must be a group's id, a negative number"
@@ -210,7 +221,23 @@ func (g Group) check() (key, reason string) {
 	if g.Role != GroupRoleFamily {
 		return "role", "must be family"
 	}
-	return "", ""
+	return "cells", checkCells(g.Cells)
+}
+
+// checkCells says what is wrong with a group's sensors; "" when nothing is.
+func checkCells(ids []string) string {
+	if len(ids) > MaxGroupCells {
+		return "must list at most " + strconv.Itoa(MaxGroupCells) + " sensors"
+	}
+	for i, id := range ids {
+		if !cellIDPattern.MatchString(id) {
+			return "must list cell ids such as battery.soc"
+		}
+		if slices.Contains(ids[:i], id) {
+			return "lists a sensor twice"
+		}
+	}
+	return ""
 }
 
 // Reactions is how the bot shows that it has seen a message.

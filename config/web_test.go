@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/igorrius/ganglion/tool"
+	"github.com/igorrius/ganglion/tool/builtin"
 	"github.com/samber/do/v2"
 )
 
@@ -50,7 +51,13 @@ func TestWebToolsFollowTheSettings(t *testing.T) {
 	}
 }
 
-// Every tool of M3b is for admins only (design section 4, rule 8): a
+// onlyCellsShared reports whether cells.shared, which the agent offers only in
+// a group the admin showed sensors to (R-DLV-20), is all there is.
+func onlyCellsShared(specs []tool.Spec) bool {
+	return len(specs) == 1 && specs[0].Name == builtin.CellsSharedTool
+}
+
+// Every tool but cells.shared is for admins only (design section 4, rule 8): a
 // spec without AdminOnly would be offered to everyone.
 func TestEveryToolIsAdminOnly(t *testing.T) {
 	i := New(context.Background(), agentConfig(t), slog.New(slog.DiscardHandler))
@@ -59,7 +66,7 @@ func TestEveryToolIsAdminOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if specs := reg.Specs(false); len(specs) != 0 {
+	if specs := reg.Specs(false); !onlyCellsShared(specs) {
 		t.Fatalf("tools offered to non-admins: %+v", specs)
 	}
 	if len(reg.Specs(true)) == 0 {
@@ -105,7 +112,7 @@ func TestLocalSafeToolsAreTheListed(t *testing.T) {
 		}
 	}
 	slices.Sort(got)
-	want := []string{"cells.get", "cells.list", "host.stats", "journal.search", "language.set", "logs.search", "memory.read", "memory.recall", "schedule.list", "skill.read", "turns.failed"}
+	want := []string{"cells.get", "cells.list", "cells.shared", "host.stats", "journal.search", "language.set", "logs.search", "memory.read", "memory.recall", "schedule.list", "skill.read", "turns.failed"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("local-safe tools %v, want %v", got, want)
 	}

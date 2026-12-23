@@ -378,7 +378,7 @@ func checkGroups(gs []Group) error {
 	seen := map[int64]bool{}
 	for i, g := range gs {
 		at := "telegram.groups[" + strconv.Itoa(i) + "]."
-		if key, reason := g.check(); key != "" {
+		if key, reason := g.check(); reason != "" {
 			return pathError(at+key, reason)
 		}
 		if seen[g.Chat] {

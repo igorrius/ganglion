@@ -20,7 +20,7 @@ import (
 )
 
 // AdminFunc reports whether a principal is an admin: only admins get
-// tools (design section 4, rule 8). An error leaves the turn to be
+// tools (design section 4, rule 8), but for cells.shared in a group (R-DLV-20). An error leaves the turn to be
 // handled again; it never counts as "not an admin".
 type AdminFunc func(ctx context.Context, principal string) (bool, error)
 
@@ -88,12 +88,16 @@ func (a *Agent) onDemandSpecs(t *turn) []provider.Tool {
 }
 
 // offer is specs in the provider's shape, without what the turn must not
-// be offered: the persona tool outside the introduction, and in a
-// scheduled task anything outside its grant.
+// be offered: the persona tool outside the introduction, cells.shared
+// outside a group that has sensors to read, and in a scheduled task anything
+// outside its grant.
 func (a *Agent) offer(t *turn, specs []tool.Spec) []provider.Tool {
 	out := make([]provider.Tool, 0, len(specs))
 	for _, s := range specs {
 		if s.Name == proposeTool && !a.introducing(t) {
+			continue
+		}
+		if s.Name == builtin.CellsSharedTool && !a.sharesCells(t) {
 			continue
 		}
 		if t.grant == nil || slices.Contains(t.grant.Tools, s.Name) {
@@ -101,6 +105,20 @@ func (a *Agent) offer(t *turn, specs []tool.Spec) []provider.Tool {
 		}
 	}
 	return out
+}
+
+// sharesCells reports whether the turn's group may read any sensor
+// (R-DLV-20). A list that cannot be read offers nothing.
+func (a *Agent) sharesCells(t *turn) bool {
+	if t.msg.Group == "" {
+		return false
+	}
+	ids, err := a.d.GroupCells(t.msg.Group)
+	if err != nil {
+		a.log.Warn("agent: a group's sensors not read", "conv", t.event.Conv, "err", err)
+		return false
+	}
+	return len(ids) > 0
 }
 
 // introducing reports whether the turn gets the introduction rules: an
@@ -342,7 +360,7 @@ func (a *Agent) replaceOlder(ctx context.Context, t *turn, id string) bool {
 // toolCall is the context of the turn's next call.
 func (a *Agent) toolCall(ctx context.Context, t *turn, call provider.ToolCall) tool.Call {
 	return tool.Call{
-		TurnID: t.event.ID, N: t.calls, Conv: t.event.Conv, Transport: t.transport, Principal: t.msg.From,
+		TurnID: t.event.ID, N: t.calls, Conv: t.event.Conv, Transport: t.transport, Group: t.msg.Group, Principal: t.msg.From,
 		Admin: t.admin, Tainted: t.state.Tainted, LocalOnly: t.state.LocalOnly, Grant: t.grant, KnownURL: t.known.has, Depth: t.depth,
 		Speak: a.speaker(ctx, t), On: t.on, TurnedOn: t.state.Tools, Name: call.Name, Args: call.Args, Planned: a.planned(ctx, t.event.Conv),
 	}

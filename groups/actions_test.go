@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -72,7 +73,7 @@ func TestAllowConnectsTheGroup(t *testing.T) {
 		}
 	}
 	want := settings.Group{Chat: -1001, Name: "Family *one*", Role: settings.GroupRoleFamily}
-	if len(f.set) != 2 || f.set[0] != want || f.set[1] != want {
+	if len(f.set) != 2 || !reflect.DeepEqual(f.set, []settings.Group{want, want}) {
 		t.Fatalf("written %+v", f.set)
 	}
 	if _, ok := status(t, s, family); ok {

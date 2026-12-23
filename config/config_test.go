@@ -118,7 +118,7 @@ func TestCoreContainerBuildsWithTools(t *testing.T) {
 	}
 	want := []string{"cells.get", "cells.list", "cells.set", "host.exec", "host.stats", "message.send", "plan.show", "plan.step", "schedule.create", "schedule.delete",
 		"schedule.list", "schedule.run_now", "web.fetch", "file.read", "web.search", "logs.search", "journal.search", "turns.failed", "skill.read", "language.set", "secret.request",
-		"destination.list", "destination.set", "destination.remove", "module.notify_to", "group.disconnect", "link.list", "link.add", "link.remove",
+		"destination.list", "destination.set", "destination.remove", "module.notify_to", "group.disconnect", "group.cells", "link.list", "link.add", "link.remove",
 		"config.propose", "config.history", "config.rollback", "mcp.connect", "mcp.rule", "edge.join"}
 	if _, err := exec.LookPath("git"); err == nil {
 		// The module tools need the workspace's git too; module.import is
@@ -126,9 +126,10 @@ func TestCoreContainerBuildsWithTools(t *testing.T) {
 		want = append(want, "memory.audit", "memory.forget", "memory.read", "memory.recall", "memory.write", "persona.propose",
 			"module.build", "module.import", "module.install", "module.read", "module.status", "module.write")
 	}
-	// host.exec is registered always and on offer only while the sandbox is
+	// cells.shared is the one tool that is not the admin's (R-DLV-20), so it is
+	// counted apart. host.exec is registered always and on offer only while the sandbox is
 	// ready (R-CMD-1, R-CMD-3).
-	offered, ready := len(want), readyOf(do.MustInvoke[*sandbox.Sandbox](i))
+	offered, ready := len(want)+1, readyOf(do.MustInvoke[*sandbox.Sandbox](i))
 	if !ready {
 		offered--
 	}
@@ -266,7 +267,7 @@ func TestFamilyHasNoTools(t *testing.T) {
 	if err := do.MustInvoke[*cells.Service](i).Define(ctx, cells.Def{ID: "load.boiler", Kind: cells.KindSwitch}); err != nil {
 		t.Fatal(err)
 	}
-	if reg := do.MustInvoke[*tool.Registry](i); len(reg.Specs(false)) != 0 {
+	if reg := do.MustInvoke[*tool.Registry](i); !onlyCellsShared(reg.Specs(false)) {
 		t.Fatalf("tools for non-admins: %+v", reg.Specs(false))
 	}
 	p, _ := json.Marshal(event.Message{Text: "is the boiler on?", From: "telegram:user:7", Name: "Olena"})

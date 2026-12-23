@@ -109,7 +109,10 @@ with a message that addresses the bot (R-DLV-16, R-DLV-17,
 first message from a group that is not connected becomes a card in the
 admin's private chat; Allow writes the group's line to the node's file,
 which the filter reads on every message, so the group works with no
-restart.
+restart. A group's turn has no admin and so no admin's tool; when the
+group's line lists sensors, the model is offered `cells.shared`, which
+reads those and nothing else (R-DLV-20,
+[ADR-0127](../adr/0127-the-admin-names-the-sensors-a-group-may-read.md)).
 
 ```mermaid
 sequenceDiagram
