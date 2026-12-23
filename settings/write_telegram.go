@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -27,8 +28,8 @@ func (f TelegramFile) Groups() ([]Group, error) {
 }
 
 // SetGroup writes g as the line of g.Chat under telegram.groups, adding it
-// at the end when it is missing. The sensors on the line stay as they are:
-// SetGroupCells changes them. The rest of the file keeps its comments
+// at the end when it is missing. The sensors and tools on the line stay as they
+// are: SetGroupCells and SetGroupTools change them. The rest of the file keeps its comments
 // and order.
 func (f TelegramFile) SetGroup(g Group) error {
 	if key, reason := g.check(); reason != "" {
@@ -58,6 +59,21 @@ func (f TelegramFile) SetGroupCells(chat int64, ids []string) error {
 	if reason := checkCells(ids); reason != "" {
 		return fmt.Errorf("settings: group %d: cells %s", chat, reason)
 	}
+	return f.setGroupList(chat, "cells", ids)
+}
+
+// SetGroupTools writes the remote servers' tools the group of chat may use, as
+// SetGroupCells does its sensors.
+func (f TelegramFile) SetGroupTools(chat int64, names []string) error {
+	if reason := checkGroupTools(names); reason != "" {
+		return fmt.Errorf("settings: group %d: tools %s", chat, reason)
+	}
+	return f.setGroupList(chat, keyTools, names)
+}
+
+// setGroupList writes values as the list key of chat's line; none removes the
+// key.
+func (f TelegramFile) setGroupList(chat int64, key string, values []string) error {
 	return editDoc(f.Path, func(doc *yaml.Node) error {
 		seq, err := groupsNode(doc)
 		if err != nil {
@@ -67,22 +83,51 @@ func (f TelegramFile) SetGroupCells(chat int64, ids []string) error {
 		if item == nil {
 			return fmt.Errorf("settings: group %d is not connected", chat)
 		}
-		if len(ids) == 0 {
-			if v, at := field(item, "cells"); v != nil {
-				item.Content = slices.Delete(item.Content, at, at+2)
-			}
+		if len(values) == 0 {
+			dropField(item, key)
 			return nil
 		}
-		list, err := child(item, "cells", yaml.SequenceNode, tagSeq)
+		list, err := child(item, key, yaml.SequenceNode, tagSeq)
 		if err != nil {
 			return err
 		}
 		list.Content = nil
-		for _, id := range ids {
-			list.Content = append(list.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: tagStr, Value: id})
+		for _, v := range values {
+			list.Content = append(list.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: tagStr, Value: v})
 		}
 		return nil
 	})
+}
+
+// dropField removes key from the mapping m; a key that is not there is done.
+func dropField(m *yaml.Node, key string) {
+	if v, at := field(m, key); v != nil {
+		m.Content = slices.Delete(m.Content, at, at+2)
+	}
+}
+
+// closeServerTools takes the tools of server off every group's line, so a
+// server connected later under the same name opens nothing by itself
+// (R-DLV-22). It creates no key.
+func closeServerTools(doc *yaml.Node, server string) {
+	tg, _ := field(doc.Content[0], "telegram")
+	if tg == nil {
+		return
+	}
+	seq, _ := field(tg, "groups")
+	if seq == nil || seq.Kind != yaml.SequenceNode {
+		return
+	}
+	for _, item := range seq.Content {
+		list, _ := field(item, keyTools)
+		if list == nil || list.Kind != yaml.SequenceNode {
+			continue
+		}
+		list.Content = slices.DeleteFunc(list.Content, func(n *yaml.Node) bool { return strings.HasPrefix(n.Value, server+".") })
+		if len(list.Content) == 0 {
+			dropField(item, keyTools)
+		}
+	}
 }
 
 // RemoveGroup drops the line of chat from telegram.groups; a chat that is

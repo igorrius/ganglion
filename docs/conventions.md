@@ -219,6 +219,7 @@ Before writing a helper, look for it. These exist and are the only copies:
 | Checking a call's arguments against the tool's declared parameters | `tool.CheckArgs` |
 | Whether two calls' arguments are the same (canonical JSON) | `tool.CanonicalArgs` |
 | Offering a tool only to the sessions that turned it on | `tool.Spec.OnDemand`, `Registry.SessionSpecs`, `Registry.OnDemandSpecs` |
+| Whether a group's member may run an admin's tool | `tool.Call.OpensTo` |
 | Several dynamic tool sources as one | `tool.Dynamics` |
 | A bounded line reader | `mcp.NewLineReader` |
 | Marking outside content as data for the model, and dropping it from a text (`StripExternal`) | `tool.WrapExternal` |

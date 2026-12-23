@@ -118,6 +118,10 @@ group and also reads the sensors that message asks about: the clean-context
 check picks them from the admin's words and the sensors' ids alone, so the
 shared history has no say (R-DLV-21,
 [ADR-0128](../adr/0128-an-admins-own-question-in-a-group-reads-the-sensors-it-asks-about.md)).
+A group's line may also list reading tools of the remote MCP servers. They
+are offered in that group's turns beside `cells.shared`, and the policy and
+the registry both check the list again at the call (R-DLV-22,
+[ADR-0129](../adr/0129-the-admin-opens-a-remote-servers-reading-tools-to-a-group.md)).
 
 ```mermaid
 sequenceDiagram

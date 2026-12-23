@@ -2,7 +2,7 @@
 
 The agent can search the web, read pages and run commands on the machine. Everything is built so that you stay in control: a button press for anything that changes something, and a sandbox for anything that runs.
 
-Only the admin's private chat gets tools. Group members get plain conversation, and can read the sensors you [show to their group](talking.md#showing-sensors-to-a-group). Your own question in a group can read the sensors it asks about, and nothing more.
+Only the admin's private chat gets tools. Group members get plain conversation, and can read the sensors you [show to their group](talking.md#showing-sensors-to-a-group) and use the reading tools you [open to it](talking.md#opening-a-servers-tools-to-a-group). Your own question in a group can read the sensors it asks about, and nothing more.
 
 ## Web
 

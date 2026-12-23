@@ -32,6 +32,11 @@ Each entry reads: what you see, why, and what to do. When in doubt, send `/statu
 **Cause:** A group's members see no sensors until you choose them, even when a module posts its messages there. When you ask yourself, the bot reads what your message names, so a message that names no reading gets none.
 **Fix:** For your own question, name the reading in the message, such as "how charged is the battery?". For everyone else: in your private chat, ask the bot to show the sensor to that group and press Approve. See [Showing sensors to a group](using/talking.md#showing-sensors-to-a-group).
 
+## A group cannot use a server's tool
+
+**Cause:** The tool is not opened to that group, its rule is no longer to run by itself, or the server is not connected.
+**Fix:** Check the server with `/mcp` in your private chat, then ask the bot there to open the tool to the group. See [Opening a server's tools to a group](using/talking.md#opening-a-servers-tools-to-a-group).
+
 ## A command says "This command is not available to you."
 
 **Cause:** Admin commands work only in the admin's private chat.

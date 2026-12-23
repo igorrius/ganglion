@@ -169,6 +169,23 @@ func (r *Registry) OnDemandSpecs(admin bool, on []string) []Spec {
 	return out
 }
 
+// SharedSpecs are the tools named in names that the admin may open to a group
+// and that are on offer now, in name order: what a group's turn gets beside
+// Specs (R-DLV-22). A name whose tool is gone or is no longer Shareable is
+// left out.
+func (r *Registry) SharedSpecs(names []string) []Spec {
+	if len(names) == 0 {
+		return nil
+	}
+	var out []Spec
+	for _, h := range slices.Concat(r.fixedTools(), r.dynamicTools()) {
+		if s, ok := offered(h, true); ok && s.Shareable && slices.Contains(names, s.Name) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // fixedTools are the fixed tools in name order.
 func (r *Registry) fixedTools() []Handler {
 	out := make([]Handler, len(r.names))
@@ -237,10 +254,11 @@ func (r *Registry) Run(ctx context.Context, c Call) (Result, error) {
 		return Result{}, fmt.Errorf("tool: %s: %w", c.Name, ErrUnknown)
 	}
 	spec := h.Spec()
-	if spec.AdminOnly && !c.Admin {
+	shared := c.OpensTo(spec)
+	if spec.AdminOnly && !c.Admin && !shared {
 		return Result{}, fmt.Errorf("tool: %s: admin only: %w", c.Name, ErrForbidden)
 	}
-	if spec.OnDemand && !slices.Contains(c.On, c.Name) {
+	if spec.OnDemand && !shared && !slices.Contains(c.On, c.Name) {
 		return Result{}, fmt.Errorf("tool: %s: not on in this step; mcp.use turns it on from the next step: %w", c.Name, ErrUnknown)
 	}
 	if where := r.where.Where(c.Name); where != PlacementLocal {

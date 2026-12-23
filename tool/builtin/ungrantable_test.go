@@ -8,10 +8,10 @@ func TestLanguageSetCannotBeGranted(t *testing.T) {
 	}
 }
 
-// cells.shared answers a group's message and group.cells is the admin's word in
-// a chat: a task is neither.
-func TestGroupCellToolsCannotBeGranted(t *testing.T) {
-	for _, name := range []string{CellsSharedTool, toolGroupCells} {
+// cells.shared answers a group's message, and group.cells and group.tools are
+// the admin's word in a chat: a task is neither.
+func TestGroupToolsCannotBeGranted(t *testing.T) {
+	for _, name := range []string{CellsSharedTool, toolGroupCells, toolGroupTools} {
 		if !ungrantable(name) {
 			t.Fatalf("a task can be granted %s", name)
 		}

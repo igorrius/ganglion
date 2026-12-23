@@ -20,8 +20,8 @@ import (
 // admin's own message there, the ones it asks about (R-DLV-21, ADR-0128);
 // group.cells, the admin's, names the group's.
 
-// CellsSharedTool is the one tool a group's members get. The agent offers it
-// only in a group that has sensors to read.
+// CellsSharedTool is the node's own tool a group's members get. The agent
+// offers it only in a group that has sensors to read.
 const CellsSharedTool = "cells.shared"
 
 // GroupCellsFunc is the ids of the sensors a group's members may read, as the
@@ -210,9 +210,9 @@ func (r Routing) setCells(ctx context.Context, c tool.Call) (tool.Result, error)
 		strings.Join(ids, ", ") + ". Nothing else has to be set up."}, nil
 }
 
-// listCells adds the sensors each connected group may read to
+// listShown adds the sensors and the tools each connected group may use to
 // destination.list.
-func (r Routing) listCells(b *strings.Builder) error {
+func (r Routing) listShown(b *strings.Builder) error {
 	gs, err := r.Groups.Groups()
 	if err != nil {
 		return err
@@ -225,5 +225,6 @@ func (r Routing) listCells(b *strings.Builder) error {
 		}
 		fmt.Fprintf(b, "- %s: %s\n", r.Key(g.Chat), ids)
 	}
+	listTools(b, gs, r.Key)
 	return nil
 }

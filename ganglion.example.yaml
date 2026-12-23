@@ -67,6 +67,7 @@ telegram:
   #     name: Family
   #     role: family
   #     cells: [battery.soc] # the sensors its members may ask about; none by default
+  #     tools: [shop.search] # the remote servers' reading tools they may use; none by default
 
 agent:
   # The directory of the agent's persona and memory.

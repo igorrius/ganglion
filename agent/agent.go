@@ -153,6 +153,9 @@ type Deps struct {
 	Cells CellsView
 	// GroupCells are the sensors a group may read (R-DLV-20); none when unset.
 	GroupCells builtin.GroupCellsFunc
+	// GroupTools are the remote servers' tools a group may use (R-DLV-22);
+	// none when unset.
+	GroupTools builtin.GroupToolsFunc
 	// Buttons stores the History buttons of /cells; NoButtons, and no buttons,
 	// when unset.
 	Buttons Buttons
@@ -289,6 +292,9 @@ func withOwnModules(d Deps) Deps {
 	}
 	if d.GroupCells == nil {
 		d.GroupCells = func(string) ([]string, error) { return nil, nil }
+	}
+	if d.GroupTools == nil {
+		d.GroupTools = func(string) ([]string, error) { return nil, nil }
 	}
 	if d.Cells == nil {
 		d.Cells = NoCells{}

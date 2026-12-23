@@ -303,7 +303,8 @@ func (p *Policy) outOfGrantText(job string, c tool.Call) string {
 // wins (design section 4):
 //
 //  1. deeper than cfg.MaxDepth: forbidden (R-AGT-4);
-//  2. an admin-only tool for a non-admin: forbidden;
+//  2. an admin-only tool for a non-admin: forbidden, unless the admin opened
+//     it to the call's group (R-DLV-22);
 //  3. in a local-only session, a tool not declared LocalSafe: forbidden,
 //     whatever a grant says (ADR-0049);
 //  4. a forbidden tool: forbidden, whatever a grant says;
@@ -315,6 +316,9 @@ func (p *Policy) outOfGrantText(job string, c tool.Call) string {
 //     inside only on a granted host, message.send only to the task's own
 //     conversation or its reply target, host.exec only a read command or
 //     one the grant lists, argv and folder exact;
+//     A tool the admin opened to the call's group is auto here too, even in a
+//     tainted session: nobody in a group can answer a question, and the turn
+//     holds only what the group may see (R-DLV-22);
 //  7. memory.write and memory.forget: confirm in a tainted session, auto
 //     otherwise (the memory guard still checks the entry), though they
 //     are side effects; language.set likewise, since it changes only the
@@ -356,7 +360,7 @@ func Decide(cfg Config, s tool.Spec, c tool.Call) (tool.Policy, journal.Decision
 type rule func(cfg Config, s tool.Spec, c tool.Call) (tool.Policy, journal.Decision, bool)
 
 // rules are the rules of Decide, in order.
-var rules = []rule{ruleDepth, ruleAdminOnly, ruleLocalOnly, ruleForbidden, ruleCommandForbidden, ruleGrant,
+var rules = []rule{ruleDepth, ruleAdminOnly, ruleLocalOnly, ruleForbidden, ruleCommandForbidden, ruleGrant, ruleShared,
 	ruleMemoryWrite, ruleReminder, ruleJobDelete, ruleLanguageSet, ruleMCPConnect, ruleSecretRequest, ruleHostExec, rulePlanShow, ruleSideEffect, ruleTaintedInput, ruleMessageSend, ruleWebFetch}
 
 // settle returns the tool's own policy with its journal decision; a policy
@@ -390,7 +394,7 @@ func ruleDepth(cfg Config, _ tool.Spec, c tool.Call) (tool.Policy, journal.Decis
 }
 
 func ruleAdminOnly(_ Config, s tool.Spec, c tool.Call) (tool.Policy, journal.Decision, bool) {
-	if s.AdminOnly && !c.Admin {
+	if s.AdminOnly && !c.Admin && !c.OpensTo(s) {
 		return forbidden()
 	}
 	return "", "", false
@@ -405,6 +409,19 @@ func ruleLocalOnly(_ Config, s tool.Spec, c tool.Call) (tool.Policy, journal.Dec
 		return forbidden()
 	}
 	return "", "", false
+}
+
+// ruleShared runs a tool the admin opened to the call's group at once
+// (R-DLV-22). Only a tool that reads is Shareable, and the admin's yes to the
+// group's list was the confirmation.
+func ruleShared(_ Config, s tool.Spec, c tool.Call) (tool.Policy, journal.Decision, bool) {
+	if c.Admin || !c.OpensTo(s) {
+		return "", "", false
+	}
+	if s.Policy != tool.PolicyAuto {
+		return forbidden() // nobody in a group may confirm it
+	}
+	return tool.PolicyAuto, journal.DecisionAllowed, true
 }
 
 func ruleTaintedInput(_ Config, s tool.Spec, c tool.Call) (tool.Policy, journal.Decision, bool) {
