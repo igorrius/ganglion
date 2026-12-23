@@ -114,6 +114,7 @@ sqlitedb/**
 tool/args.go
 tool/tool.go
 tool/builtin/destinations.go
+tool/builtin/group_cells.go
 tool/builtin/diag.go
 tool/builtin/message.go
 tool/builtin/secret_request.go

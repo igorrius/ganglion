@@ -75,9 +75,8 @@ func Agent() do.Provider[*agent.Agent] {
 	}
 }
 
-// agentParts are the agent's settings and collaborators.
-func agentParts(i do.Injector) (agent.Config, agent.Deps) {
-	b := do.MustInvoke[Bootstrap](i)
+// agentSettings are the agent's settings from the node's.
+func agentSettings(i do.Injector, b Bootstrap) agent.Config {
 	cfg := agent.DefaultConfig()
 	cfg.DailyTurns, cfg.DailyTokens, cfg.SessionIdle, cfg.Location = b.Agent.DailyTurns, b.Agent.DailyTokens, b.Agent.SessionIdle, b.Agent.TZ
 	cfg.CallTimeout, cfg.TurnTimeout, cfg.Home = b.Timeouts.Call, b.Timeouts.Turn, commandHome()
@@ -85,7 +84,13 @@ func agentParts(i do.Injector) (agent.Config, agent.Deps) {
 		cfg.MaxSteps = b.Timeouts.Steps
 	}
 	cfg.Review, cfg.ReviewQuiet, cfg.Vision = reviewOn(i), b.Agent.Memory.Quiet, visionOn(b)
-	return cfg, agent.Deps{
+	return cfg
+}
+
+// agentParts are the agent's settings and collaborators.
+func agentParts(i do.Injector) (agent.Config, agent.Deps) {
+	b := do.MustInvoke[Bootstrap](i)
+	return agentSettings(i, b), agent.Deps{
 		States:    do.MustInvoke[*sqlqueue.Queue](i),
 		Languages: do.MustInvoke[*language.Store](i),
 		Texts:     do.MustInvoke[*texts.Catalog](i),
@@ -129,6 +134,7 @@ func agentParts(i do.Injector) (agent.Config, agent.Deps) {
 		Modules:         do.MustInvoke[agent.Modules](i),
 		Local:           do.MustInvoke[*modhost.Host](i),
 		Cells:           do.MustInvoke[*cells.Service](i),
+		GroupCells:      do.MustInvoke[builtin.GroupCellsFunc](i),
 		Buttons:         do.MustInvoke[*pending.Store](i),
 		ModuleCron:      do.MustInvoke[*modhost.Host](i).RunCron,
 		Switch:          do.MustInvoke[*host.Switch](i),
@@ -205,6 +211,7 @@ func toolHandlers(i do.Injector) []tool.Handler {
 		builtin.NewCellsGet(cs, time.Now),
 		builtin.NewCellsList(cs, time.Now),
 		builtin.NewCellsSet(cs),
+		builtin.NewCellsShared(cs, do.MustInvoke[builtin.GroupCellsFunc](i), time.Now),
 		builtin.NewScheduleCreate(do.MustInvoke[builtin.Scheduling](i)),
 		builtin.NewScheduleList(do.MustInvoke[builtin.Scheduling](i)),
 		builtin.NewScheduleDelete(do.MustInvoke[builtin.Scheduling](i)),

@@ -29,6 +29,7 @@ const (
 	toolDestinationRemove = "destination.remove"
 	toolModuleNotifyTo    = "module.notify_to"
 	toolGroupDisconnect   = "group.disconnect"
+	toolGroupCells        = "group.cells"
 )
 
 // Placeholders of the routing questions.
@@ -64,6 +65,7 @@ type DestinationWriter interface {
 type GroupWriter interface {
 	Groups() ([]settings.Group, error)
 	RemoveGroup(chat int64) error
+	SetGroupCells(chat int64, ids []string) error
 }
 
 // TopicReader is the topics the node saw (groups.Store).
@@ -105,6 +107,7 @@ type Routing struct {
 	Dests   DestinationWriter
 	Groups  GroupWriter
 	Topics  TopicReader
+	Cells   Cells // the sensors a group may be shown
 	Modules ModulesFunc
 	Router  ModuleRouter
 	Parse   ParseConvFunc
@@ -202,6 +205,14 @@ func (r Routing) Tools() []tool.Handler {
 				"Refused while a destination points at the group or one of its topics. The owner confirms.",
 			`{"type":"object","properties":{"group":{"type":"string","description":"the group's key, such as telegram:-1001234567890"}},`+
 				`"required":["group"],"additionalProperties":false}`, r.disconnectQuestion, r.disconnect),
+		confirm(toolGroupCells,
+			"Set which sensors the members of a connected group may ask the assistant about in that group, such as the battery's charge. "+
+				"They only read them. cells is the whole new list, by id from cells.list, and replaces the old one, which destination.list "+
+				"shows; an empty list shows the group nothing. Works from the group's next message. The owner confirms.",
+			`{"type":"object","properties":{`+
+				`"group":{"type":"string","description":"the group's key, such as telegram:-1001234567890, with no topic"},`+
+				`"cells":{"type":"array","items":{"type":"string"},"maxItems":32,"description":"ids of sensor cells"}},`+
+				`"required":["group","cells"],"additionalProperties":false}`, r.cellsQuestion, r.setCells),
 	}
 }
 
@@ -277,6 +288,9 @@ func (r Routing) list(ctx context.Context, _ tool.Call) (tool.Result, error) {
 		b.WriteString(tool.WrapExternal(sourceTopics, places) + "\n")
 	}
 	b.WriteString(listHelp)
+	if err := r.listCells(&b); err != nil {
+		return tool.Result{}, err
+	}
 	mods, err := r.Modules()
 	if err != nil {
 		return tool.Result{}, err
@@ -408,6 +422,22 @@ func (r Routing) group(chat int64) (settings.Group, bool, error) {
 		return settings.Group{}, false, nil
 	}
 	return gs[i], true, nil
+}
+
+// connected is the connected group whose key is key.
+func (r Routing) connected(key string) (settings.Group, error) {
+	chat, thread, err := r.Parse(key)
+	if err != nil || thread != 0 || chat >= 0 {
+		return settings.Group{}, errors.New("group must be a group chat's key; see destination.list")
+	}
+	g, ok, err := r.group(chat)
+	if err != nil {
+		return settings.Group{}, err
+	}
+	if !ok {
+		return settings.Group{}, errors.New("that group chat is not connected")
+	}
+	return g, nil
 }
 
 func (r Routing) setQuestion(ctx context.Context, c tool.Call) (tool.Result, error) {
@@ -642,16 +672,9 @@ func (r Routing) disconnectArgs(c tool.Call) (settings.Group, error) {
 	if err := strictJSON(c.Args, &a); err != nil {
 		return settings.Group{}, fmt.Errorf("arguments: %w", err)
 	}
-	chat, thread, err := r.Parse(a.Group)
-	if err != nil || thread != 0 || chat >= 0 {
-		return settings.Group{}, errors.New("group must be a group chat's key; see destination.list")
-	}
-	g, ok, err := r.group(chat)
+	g, err := r.connected(a.Group)
 	if err != nil {
 		return settings.Group{}, err
-	}
-	if !ok {
-		return settings.Group{}, errors.New("that group chat is not connected")
 	}
 	dests, err := r.Dests.Destinations()
 	if err != nil {
@@ -659,7 +682,7 @@ func (r Routing) disconnectArgs(c tool.Call) (settings.Group, error) {
 	}
 	var held []string
 	for _, d := range dests {
-		if c, _, err := r.Parse(d.Conv); err == nil && c == chat {
+		if c, _, err := r.Parse(d.Conv); err == nil && c == g.Chat {
 			held = append(held, d.Name)
 		}
 	}

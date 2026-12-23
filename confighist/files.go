@@ -101,6 +101,11 @@ func (f TelegramFile) SetGroup(g settings.Group) error {
 	return f.record("group "+chatOf(g.Chat)+": connected", func() error { return f.File.SetGroup(g) })
 }
 
+// SetGroupCells writes the sensors a group may read.
+func (f TelegramFile) SetGroupCells(chat int64, ids []string) error {
+	return f.record("group "+chatOf(chat)+": sensors it may read", func() error { return f.File.SetGroupCells(chat, ids) })
+}
+
 // RemoveGroup removes a group's line.
 func (f TelegramFile) RemoveGroup(chat int64) error {
 	return f.record("group "+chatOf(chat)+": disconnected", func() error { return f.File.RemoveGroup(chat) })

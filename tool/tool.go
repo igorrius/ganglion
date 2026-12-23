@@ -134,6 +134,7 @@ type Call struct {
 	N         int    // call number in the turn, from 1
 	Conv      string
 	Transport string // the transport of Conv, for messages about the call
+	Group     string // the group chat the turn's message came from; "" in a private chat and a scheduled run
 	Principal string
 	Admin     bool
 	Tainted   bool   // the session's taint before this call

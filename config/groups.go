@@ -6,6 +6,7 @@ import (
 
 	"github.com/igorrius/ganglion/access"
 	"github.com/igorrius/ganglion/alert"
+	"github.com/igorrius/ganglion/cells"
 	"github.com/igorrius/ganglion/confighist"
 	"github.com/igorrius/ganglion/groups"
 	"github.com/igorrius/ganglion/modhost"
@@ -42,6 +43,13 @@ func AccessGroups() do.Provider[access.Groups] {
 		requests := groups.NewRequests(do.MustInvoke[*groups.Store](i), do.MustInvoke[alert.Admins](i),
 			do.MustInvoke[*sqlqueue.Queue](i).Put, time.Now, do.MustInvoke[*slog.Logger](i))
 		return access.Groups{Has: connected.Has, Unknown: requests.Seen}, nil
+	}
+}
+
+// GroupCells provides the sensors each group may read (R-DLV-20).
+func GroupCells() do.Provider[builtin.GroupCellsFunc] {
+	return func(i do.Injector) (builtin.GroupCellsFunc, error) {
+		return groups.Connected{List: do.MustInvoke[confighist.TelegramFile](i).Groups, Key: telegram.GroupKey}.Cells, nil
 	}
 }
 
@@ -82,7 +90,8 @@ func Linking() do.Provider[builtin.Linking] {
 }
 
 // Routing provides the admin's tools for where messages go: destinations,
-// a module's notify_to and disconnecting a group.
+// a module's notify_to, the sensors a group may read and disconnecting a
+// group.
 func Routing() do.Provider[builtin.Routing] {
 	return func(i do.Injector) (builtin.Routing, error) {
 		path := settingsFile(do.MustInvoke[Bootstrap](i))
@@ -90,6 +99,7 @@ func Routing() do.Provider[builtin.Routing] {
 			Dests:   destinationsFile(i),
 			Groups:  do.MustInvoke[confighist.TelegramFile](i),
 			Topics:  do.MustInvoke[*groups.Store](i),
+			Cells:   do.MustInvoke[*cells.Service](i),
 			Modules: settings.ModulesFile{Path: path}.Modules,
 			Router:  do.MustInvoke[*modhost.Host](i),
 			Parse:   telegram.ParseConv,

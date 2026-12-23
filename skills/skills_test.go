@@ -263,6 +263,7 @@ func TestTelegramChatsSkill(t *testing.T) {
 		"Never show a key",
 		"One request is one tool call and one question to the owner.",
 		"Do not write to memory where messages go",
+		"Call `group.cells` once",
 	} {
 		if !strings.Contains(sk.Body, want) {
 			t.Errorf("the body lacks %q", want)

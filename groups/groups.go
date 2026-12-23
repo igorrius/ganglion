@@ -47,3 +47,18 @@ func (c Connected) Has(_ context.Context, group string) (bool, error) {
 	}
 	return false, nil
 }
+
+// Cells are the ids of the sensors group's members may read (R-DLV-20);
+// none for a group that is not connected.
+func (c Connected) Cells(group string) ([]string, error) {
+	gs, err := c.List()
+	if err != nil {
+		return nil, fmt.Errorf("groups: %w", err)
+	}
+	for _, g := range gs {
+		if c.Key(g.Chat) == group {
+			return g.Cells, nil
+		}
+	}
+	return nil, nil
+}

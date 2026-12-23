@@ -27,6 +27,11 @@ Each entry reads: what you see, why, and what to do. When in doubt, send `/statu
 **Cause:** Either the group was not allowed, or the message did not address the bot.
 **Fix:** Look for the Allow/Refuse card in your private chat and press Allow. Then mention the bot, reply to one of its messages, or use `/command@your_bot`. A bare `/status` in a group gets no answer, and admin-only commands never work in a group.
 
+## In a group the bot says it cannot see a sensor
+
+**Cause:** A group sees no sensors until you choose them, even when a module posts its messages there.
+**Fix:** In your private chat, ask the bot to show the sensor to that group and press Approve. See [Showing sensors to a group](using/talking.md#showing-sensors-to-a-group).
+
 ## A command says "This command is not available to you."
 
 **Cause:** Admin commands work only in the admin's private chat.

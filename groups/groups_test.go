@@ -135,3 +135,21 @@ func TestConnectedReadsTheListEveryTime(t *testing.T) {
 		t.Fatalf("Has = %v, %v with a broken file: an error must not read as an answer", ok, err)
 	}
 }
+
+// Connected.Cells is the group's own list, none for a group that is not
+// connected, and an error when the file cannot be read.
+func TestConnectedCells(t *testing.T) {
+	c := groups.Connected{Key: func(chat int64) string { return "telegram:" + strconv.FormatInt(chat, 10) },
+		List: func() ([]settings.Group, error) {
+			return []settings.Group{{Chat: -1001, Cells: []string{"battery.soc"}}, {Chat: -1002}}, nil
+		}}
+	for group, want := range map[string]int{family: 1, "telegram:-1002": 0, "telegram:-1003": 0, "": 0} {
+		if got, err := c.Cells(group); err != nil || len(got) != want {
+			t.Errorf("%q: %q, %v", group, got, err)
+		}
+	}
+	c.List = func() ([]settings.Group, error) { return nil, errors.New("bad file") }
+	if _, err := c.Cells(family); err == nil {
+		t.Error("an unreadable file is no error")
+	}
+}

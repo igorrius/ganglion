@@ -385,6 +385,14 @@ Guarantee: **at-least-once + idempotency.**
   with updates waiting (three readings a minute apart) make it remove the webhook, poll for the rest
   of the run and tell the admins; `/status` warns for the whole run.
   The node changes mode by itself in no other case.
+- **R-DLV-20.** A group's members may read the sensors the admin named for that group, and only read
+  them: the group's line lists them as `cells`, at most 32 ids, none by default. In a group with such a
+  list the model is offered one tool, `cells.shared`, which takes no arguments and answers each listed
+  sensor's id, current value and age; the group comes from the message and the list from the node's
+  file at every call. A switch, a request and any cell not on the list are never shown, and a value
+  that is a string is outside content (R-RUN-13). The admin sets the list from the private chat with
+  `group.cells`, which asks once and names every sensor. No scheduled run may use either tool (owner,
+  2026-12-23, [ADR-0127](adr/0127-the-admin-names-the-sensors-a-group-may-read.md)).
 
 ### 7.2. Conversations, history and the agent loop
 
@@ -1094,7 +1102,8 @@ human); module install — tests + reviewer + admin.
 - **R-POL-10.** The admin role holds only in the admin's private chat. In a group chat everyone, the
   admin included, acts with the group's role, so the node is never changed from a group and text
   others wrote in a shared history cannot steer the agent into an admin's action
-  ([ADR-0076](adr/0076-telegram-groups-and-the-addressing-rule.md)).
+  ([ADR-0076](adr/0076-telegram-groups-and-the-addressing-rule.md)). The one tool a group may have reads
+  the sensors the admin named for it (R-DLV-20).
 
 The rest of the baseline is in
 [ADR-0031](adr/0031-agent-security-baseline.md): no data out
@@ -1211,7 +1220,7 @@ undone with `git revert`.
 | Prompt injection | Confirmation of side effects; external text is data; tainted sessions, the clean-context check and grants (R-POL-6–8); the `web.fetch` URL rule (R-WEB-2); [ADR-0031](adr/0031-agent-security-baseline.md) | P1 |
 | Secret leakage | The model never sees secrets; modules get them via `secret.get` per manifest, from the encrypted store or the environment (R-CFG-9); secrets are redacted before the journal and logs, and the Bot API token is never logged | P1 |
 | A stranger messages the bot | `allowed` table with roles: the admin installs modules, others only ask; in M3b a `family` member gets conversation with no tools and no memory, and the family bot migration (M7) decides family access | P1 |
-| A group chat reaches the bot | Only a group listed under `telegram.groups`, connected by the admin's press, and only a message that addresses the bot (R-DLV-16, R-DLV-17); its members get the role `family`; nobody has the admin role in a group (R-POL-10); [ADR-0076](adr/0076-telegram-groups-and-the-addressing-rule.md) | P1 |
+| A group chat reaches the bot | Only a group listed under `telegram.groups`, connected by the admin's press, and only a message that addresses the bot (R-DLV-16, R-DLV-17); its members get the role `family`; nobody has the admin role in a group (R-POL-10), and its one tool reads the sensors the admin named for it (R-DLV-20); [ADR-0076](adr/0076-telegram-groups-and-the-addressing-rule.md) | P1 |
 | A remote MCP server steers the agent or takes the admin's access | Its results are outside content and taint the session; its tool list is approved by the admin and pinned by a fingerprint; every tool not marked read-only asks; credentials stay in the store, sent only to the server's origin (R-MCP-4–8, [ADR-0097](adr/0097-connect-remote-mcp-servers-from-the-chat-with-an-own-client.md)) | P1 |
 | A replaced intake page takes a secret | The page is versioned and frozen; the node checks the hosted page against the copy in its release before every secret request and stops on a mismatch (R-INT-3, [ADR-0098](adr/0098-hand-values-over-from-the-chat-through-a-pinned-static-page.md)) | P1 |
 | Diagnostics expose the node | `ganglion mcp` opens no port: it runs over stdio and relies on the platform's authentication; read access to the data directory is read access to all history | P1 |
@@ -3087,7 +3096,8 @@ Reviewed at each gate.
     their own language, as a group of permissions named in the configuration.
   - Roles a group's line may name beyond `family`, each with its own tools and filters, so that what
     a group may do is set per group (owner, 2026-11-13). The `role` field of a line of
-    `telegram.groups` is where they plug in; until then a group gets conversation with no tools.
+    `telegram.groups` is where they plug in; until then a group gets conversation, and the sensors the
+    admin named for it (R-DLV-20).
   - Where a bot answers: the owner's ruling of 2026-11-06 is now R-DLV-16 and R-DLV-17. What stays for
     later, as a plugin or a worker: reading everything and working out what to react to, such as in
     an automated chat, needs a classifier and its own targeting.
