@@ -134,6 +134,7 @@ considered, how they compare, the decision and its consequences. See
 | [0127](0127-the-admin-names-the-sensors-a-group-may-read.md) | The admin names the sensors a group may read, and one read-only tool answers them there | Accepted | 2026-12-23 |
 | [0128](0128-an-admins-own-question-in-a-group-reads-the-sensors-it-asks-about.md) | An admin's own question in a group reads the sensors it asks about | Accepted | 2026-12-23 |
 | [0129](0129-the-admin-opens-a-remote-servers-reading-tools-to-a-group.md) | The admin opens a remote server's reading tools to a group, tool by tool | Accepted | 2026-12-23 |
+| [0130](0130-simple-modules-in-javascript-on-quickjs-beside-rust.md) | Write simple modules in JavaScript on QuickJS, and keep Rust for the rest | Proposed | 2026-12-24 |
 
 Open questions that will become ADRs are listed in
 [spec section 11](../spec.md#11-open-decisions).
