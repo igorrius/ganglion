@@ -57,6 +57,9 @@ func toolManifest(src []byte) (Manifest, error) {
 	if err != nil {
 		return Manifest{}, fmt.Errorf("runner: tool module: %w", err)
 	}
+	if m.Language != LanguageWasm {
+		return Manifest{}, fmt.Errorf("runner: tool module %s: only WebAssembly", m.Name)
+	}
 	if c := m.Capabilities; len(c.HTTPFetch) > 0 || len(c.SecretGet) > 0 || c.State ||
 		c.Notify != nil || len(m.Listens()) > 0 || m.Ports.Any() {
 		return Manifest{}, fmt.Errorf("%w (%s)", ErrCapabilities, m.Name)

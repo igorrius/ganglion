@@ -1,7 +1,8 @@
-// Package runner runs WASM modules (reflexes) on wazero with only the host
-// functions their manifest grants (docs/spec.md, section 7.5).
+// Package runner runs modules (reflexes) with only the host functions their
+// manifest grants (docs/spec.md, section 7.5): WebAssembly on wazero, and
+// JavaScript in QuickJS, which is itself WebAssembly on wazero (ADR-0130).
 //
-// The ABI (ADR-0011): the
+// The ABI of a WebAssembly module (ADR-0011): the
 // module exports handle(inLen u32) u64 and imports host functions from the
 // "ganglion" module; data crosses the boundary as JSON (see package pdk).
 // Each call gets a fresh module instance, so a trap or timeout never leaves
@@ -11,7 +12,6 @@ package runner
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,17 +24,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tetratelabs/wazero"
-	"github.com/tetratelabs/wazero/api"
-	"github.com/tetratelabs/wazero/experimental"
-	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
-	"github.com/tetratelabs/wazero/sys"
-
 	"github.com/igorrius/ganglion/pdk"
 )
 
 const (
-	wasmPage         = 64 << 10
 	maxHTTPResponse  = 1 << 20 // bytes a module may receive per fetch
 	stderrCaptureCap = 4 << 10
 )
@@ -42,14 +35,6 @@ const (
 // ErrTimeout is a call stopped at the manifest's time limit; a host that
 // words the failure for a model or the owner tells it from a trap by it.
 var ErrTimeout = errors.New("timed out")
-
-// compilationCache is shared by every module in the process, so loading the
-// same module again (a new version rollout, a restart of a role) skips the
-// expensive compilation step. The cache holds a compiled module while a
-// load of it is open (Module.Close) or while it is one of the recently
-// loaded builds the runner keeps (kept.go); a build compiled for a trial or
-// a check and never installed is freed after that.
-var compilationCache = wazero.NewCompilationCache()
 
 // Deps are the runner's side of the host functions.
 type Deps struct {
@@ -113,14 +98,24 @@ func (m *Module) called(ctx context.Context, kind string) {
 	}
 }
 
+// engine runs a module's code, one fresh instance for each call: wazero for
+// WebAssembly (wasm.go), QuickJS for JavaScript (js.go). It reaches the node
+// only through the Module's host functions.
+type engine interface {
+	// run hands input, a pdk.Input, to a fresh instance and returns the
+	// pdk.Output it answered, as JSON. An error is a call that did not
+	// finish, with how it ended.
+	run(ctx context.Context, input []byte) ([]byte, callResult, error)
+	close(ctx context.Context) error
+}
+
 // Module is a compiled module ready to handle calls. Calls are serialized.
 type Module struct {
 	manifest Manifest
 	tool     bool // a tool module (LoadTool): no log host function
 	clockSet bool // deps.Clock was injected, so the WASI clocks follow it
 	deps     Deps
-	rt       wazero.Runtime
-	compiled wazero.CompiledModule
+	eng      engine
 	in       instruments
 	closed   sync.Once // a second Close must not release the shared code again
 
@@ -133,12 +128,14 @@ type Module struct {
 	calls     int // calls the module made during this call, at most MaxCallsPerRun
 }
 
-// Load compiles a module and prepares its host functions.
-func Load(ctx context.Context, wasm []byte, m Manifest, deps Deps) (*Module, error) {
-	return load(ctx, wasm, m, deps, false)
+// Load compiles a module and prepares its host functions. code is a
+// WebAssembly binary, or the JavaScript source when the manifest's language
+// says so.
+func Load(ctx context.Context, code []byte, m Manifest, deps Deps) (*Module, error) {
+	return load(ctx, code, m, deps, false)
 }
 
-func load(ctx context.Context, wasm []byte, m Manifest, deps Deps, tool bool) (*Module, error) {
+func load(ctx context.Context, code []byte, m Manifest, deps Deps, tool bool) (*Module, error) {
 	clockSet := deps.Clock != nil
 	if deps.Clock == nil {
 		deps.Clock = time.Now
@@ -161,33 +158,16 @@ func load(ctx context.Context, wasm []byte, m Manifest, deps Deps, tool bool) (*
 	if deps.HTTP == nil {
 		deps.HTTP = &http.Client{Timeout: m.Limits.Timeout}
 	}
-	pages := uint32((m.Limits.Memory + wasmPage - 1) / wasmPage)
-	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
-		WithMemoryLimitPages(pages).
-		WithCloseOnContextDone(true).
-		WithCompilationCache(compilationCache))
-	mod := &Module{manifest: m, tool: tool, clockSet: clockSet, deps: deps, rt: rt, in: newInstruments()}
-
-	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
-		_ = rt.Close(ctx)
-		return nil, fmt.Errorf("runner: wasi: %w", err)
+	mod := &Module{manifest: m, tool: tool, clockSet: clockSet, deps: deps, in: newInstruments()}
+	var err error
+	if m.Language == LanguageJS {
+		mod.eng, err = newJSEngine(ctx, mod, code)
+	} else {
+		mod.eng, err = newWasmEngine(ctx, mod, code)
 	}
-	if err := mod.instantiateHost(ctx); err != nil {
-		_ = rt.Close(ctx)
-		return nil, fmt.Errorf("runner: host module: %w", err)
-	}
-	compiled, err := rt.CompileModule(ctx, wasm)
 	if err != nil {
-		_ = rt.Close(ctx)
-		return nil, fmt.Errorf("runner: compile %s: %w", m.Name, err)
+		return nil, err
 	}
-	if compiled.ExportedFunctions()["handle"] == nil {
-		_ = compiled.Close(ctx)
-		_ = rt.Close(ctx)
-		return nil, fmt.Errorf("runner: module %s does not export handle", m.Name)
-	}
-	mod.compiled = compiled
-	kept.keep(ctx, wasm)
 	return mod, nil
 }
 
@@ -197,8 +177,7 @@ func load(ctx context.Context, wasm []byte, m Manifest, deps Deps, tool bool) (*
 func (m *Module) Close(ctx context.Context) error {
 	var err error
 	m.closed.Do(func() {
-		err = m.rt.Close(ctx)
-		_ = m.compiled.Close(ctx) // never fails
+		err = m.eng.close(ctx)
 	})
 	return err
 }
@@ -227,31 +206,12 @@ func (m *Module) handle(ctx context.Context, in pdk.Input) (pdk.Output, callResu
 	if err != nil {
 		return pdk.Output{}, resultError, err
 	}
-	var stderr limitedBuffer
-	inst, err := m.rt.InstantiateModule(experimental.WithMemoryAllocator(ctx, allocator), m.compiled, m.clocks(wazero.NewModuleConfig()).
-		WithName("").
-		WithStartFunctions("_initialize").
-		WithRandSource(rand.Reader).
-		WithStderr(&stderr))
-	if err != nil {
-		result, err := m.callError(ctx, "instantiate", err, &stderr)
-		return pdk.Output{}, result, err
-	}
-	defer func() { _ = inst.Close(context.Background()) }()
-
-	m.pending = input
 	m.formatErr = ""
 	m.emitted = 0
 	m.calls = 0
-	res, err := inst.ExportedFunction("handle").Call(ctx, uint64(len(input)))
+	raw, result, err := m.eng.run(ctx, input)
 	if err != nil {
-		result, err := m.callError(ctx, "handle", err, &stderr)
 		return pdk.Output{}, result, err
-	}
-	ptr, size := uint32(res[0]>>32), uint32(res[0])
-	raw, ok := inst.Memory().Read(ptr, size)
-	if !ok {
-		return pdk.Output{}, resultBadOutput, fmt.Errorf("runner: %s returned an out-of-range result", m.manifest.Name)
 	}
 	var out pdk.Output
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -278,116 +238,20 @@ func (m *Module) handle(ctx context.Context, in pdk.Input) (pdk.Output, callResu
 // timeout, told apart from the caller's context ending first.
 var errOwnLimit = errors.New("runner: the module's time limit")
 
-// clocks gives the instance the real clocks, or the injected one when a
-// trial run set it.
-func (m *Module) clocks(cfg wazero.ModuleConfig) wazero.ModuleConfig {
-	if !m.clockSet {
-		return cfg.WithSysWalltime().WithSysNanotime()
-	}
-	return cfg.
-		WithWalltime(func() (int64, int32) {
-			t := m.deps.Clock()
-			return t.Unix(), int32(t.Nanosecond())
-		}, sys.ClockResolution(1)).
-		WithNanotime(func() int64 { return m.deps.Clock().UnixNano() }, sys.ClockResolution(1))
-}
-
 // callError is a call that did not finish: a timeout, the caller's context
 // ending, or a trap (out of memory among them: the module cannot grow and
-// aborts).
-func (m *Module) callError(ctx context.Context, stage string, err error, stderr *limitedBuffer) (callResult, error) {
+// aborts). stderr is what the module wrote there.
+func (m *Module) callError(ctx context.Context, stage string, err error, stderr string) (callResult, error) {
 	switch cause := context.Cause(ctx); {
 	case errors.Is(cause, errOwnLimit):
 		return resultTimeout, fmt.Errorf("runner: %s: %w after %v", m.manifest.Name, ErrTimeout, m.manifest.Limits.Timeout)
 	case cause != nil: // the caller's deadline or cancel, not the module's limit
 		return resultCanceled, fmt.Errorf("runner: %s: stopped by its caller: %w", m.manifest.Name, cause)
 	}
-	if s := stderr.String(); s != "" {
-		return resultTrap, fmt.Errorf("runner: %s %s: %w\n%s", m.manifest.Name, stage, err, s)
+	if stderr != "" {
+		return resultTrap, fmt.Errorf("runner: %s %s: %w\n%s", m.manifest.Name, stage, err, stderr)
 	}
 	return resultTrap, fmt.Errorf("runner: %s %s: %w", m.manifest.Name, stage, err)
-}
-
-// instantiateHost registers the "ganglion" host functions. Each checks the
-// manifest before doing anything (R-RUN-1).
-func (m *Module) instantiateHost(ctx context.Context) error {
-	name := m.manifest.Name
-	caps := m.manifest.Capabilities
-	b := m.rt.NewHostModuleBuilder("ganglion")
-	if !m.tool {
-		// A tool module reads remote text: it gets no log, so what it reads
-		// never reaches the node's log (ADR-0035).
-		b = b.NewFunctionBuilder().WithFunc(func(_ context.Context, mod api.Module, p, n uint32) {
-			if msg, ok := mod.Memory().Read(p, n); ok {
-				m.deps.Logger.Info(string(msg), "module", name)
-			}
-		}).Export("log")
-	}
-	_, err := b.
-		NewFunctionBuilder().WithFunc(func() int64 {
-		return m.deps.Clock().UnixMilli()
-	}).Export("now_ms").
-		NewFunctionBuilder().WithFunc(func(_ context.Context, mod api.Module, p uint32) {
-		mod.Memory().Write(p, m.pending)
-		m.pending = nil
-	}).Export("take").
-		NewFunctionBuilder().WithFunc(m.httpFetch).Export("http_fetch").
-		NewFunctionBuilder().WithFunc(func(ctx context.Context, mod api.Module, p, n uint32) int32 {
-		m.called(ctx, CallStateGet)
-		if !caps.State {
-			return -1
-		}
-		return m.offer(m.deps.State.Get(name, readString(mod, p, n)))
-	}).Export("state_get").
-		NewFunctionBuilder().WithFunc(func(ctx context.Context, mod api.Module, kp, kn, vp, vn uint32) {
-		m.called(ctx, CallStatePut)
-		if !caps.State {
-			m.deps.Logger.Warn("state write denied: no state capability", "module", name)
-			return
-		}
-		m.deps.State.Put(name, readString(mod, kp, kn), readString(mod, vp, vn))
-	}).Export("state_put").
-		NewFunctionBuilder().WithFunc(func(ctx context.Context, mod api.Module, p, n uint32) int32 {
-		m.called(ctx, CallSecretGet)
-		key := readString(mod, p, n)
-		if !slices.Contains(caps.SecretGet, key) || m.deps.Secrets == nil {
-			return -1
-		}
-		return m.offer(m.deps.Secrets(key))
-	}).Export("secret_get").
-		NewFunctionBuilder().WithFunc(func(ctx context.Context, mod api.Module, np, nn, vp, vn uint32) int32 {
-		v, _ := mod.Memory().Read(vp, vn)
-		return m.cellReport(ctx, readString(mod, np, nn), bytes.Clone(v))
-	}).Export("cell_report").
-		NewFunctionBuilder().WithFunc(func(ctx context.Context, mod api.Module, p, n uint32) int32 {
-		return m.cellGet(ctx, readString(mod, p, n))
-	}).Export("cell_get").
-		NewFunctionBuilder().WithFunc(func(ctx context.Context, mod api.Module, p, n uint32) int32 {
-		return m.notify(ctx, readString(mod, p, n))
-	}).Export("notify").
-		NewFunctionBuilder().WithFunc(m.emitCall).Export("emit").
-		NewFunctionBuilder().WithFunc(m.callCall).Export("call").
-		NewFunctionBuilder().WithFunc(m.configGet).Export("config_get").
-		Instantiate(ctx)
-	return err
-}
-
-// configGet is the config_get host function: a value of the manifest's
-// config block, left for take, or -1 when it has none.
-func (m *Module) configGet(ctx context.Context, mod api.Module, p, n uint32) int32 {
-	m.called(ctx, CallConfigGet)
-	v, ok := m.manifest.ConfigValues[readString(mod, p, n)]
-	return m.offer(v, ok)
-}
-
-// httpFetch is the http_fetch host function: it leaves the response for take
-// and returns its length.
-func (m *Module) httpFetch(ctx context.Context, mod api.Module, p, n uint32) uint32 {
-	m.called(ctx, CallHTTPFetch)
-	b, _ := mod.Memory().Read(p, n)
-	resp := m.fetch(ctx, b)
-	m.pending, _ = json.Marshal(resp)
-	return uint32(len(m.pending))
 }
 
 // offer leaves a value for take and returns its length, or -1 if absent.
@@ -399,11 +263,48 @@ func (m *Module) offer(v string, ok bool) int32 {
 	return int32(len(m.pending))
 }
 
-func (m *Module) fetch(ctx context.Context, raw []byte) pdk.Response {
-	var req pdk.Request
-	if err := json.Unmarshal(raw, &req); err != nil {
-		return pdk.Response{Error: "bad request: " + err.Error()}
+// stateGet is the state_get host function: a value of the module's state,
+// left for take, or -1.
+func (m *Module) stateGet(ctx context.Context, key string) int32 {
+	m.called(ctx, CallStateGet)
+	if !m.manifest.Capabilities.State {
+		return -1
 	}
+	return m.offer(m.deps.State.Get(m.manifest.Name, key))
+}
+
+// statePut is the state_put host function.
+func (m *Module) statePut(ctx context.Context, key, value string) {
+	m.called(ctx, CallStatePut)
+	if !m.manifest.Capabilities.State {
+		m.deps.Logger.Warn("state write denied: no state capability", "module", m.manifest.Name)
+		return
+	}
+	m.deps.State.Put(m.manifest.Name, key, value)
+}
+
+// secretGet is the secret_get host function: a granted secret, left for
+// take, or -1.
+func (m *Module) secretGet(ctx context.Context, name string) int32 {
+	m.called(ctx, CallSecretGet)
+	if !slices.Contains(m.manifest.Capabilities.SecretGet, name) || m.deps.Secrets == nil {
+		return -1
+	}
+	return m.offer(m.deps.Secrets(name))
+}
+
+// configGet is the config_get host function: a value of the manifest's
+// config block, left for take, or -1 when it has none.
+func (m *Module) configGet(ctx context.Context, key string) int32 {
+	m.called(ctx, CallConfigGet)
+	v, ok := m.manifest.ConfigValues[key]
+	return m.offer(v, ok)
+}
+
+// fetch is the http_fetch host function: the request goes out only to a host
+// the manifest lists.
+func (m *Module) fetch(ctx context.Context, req pdk.Request) pdk.Response {
+	m.called(ctx, CallHTTPFetch)
 	u, err := url.Parse(req.URL)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
 		return pdk.Response{Error: "bad URL " + req.URL}
@@ -463,11 +364,6 @@ func marshal(v any) ([]byte, error) {
 		return nil, err
 	}
 	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), nil
-}
-
-func readString(mod api.Module, p, n uint32) string {
-	b, _ := mod.Memory().Read(p, n)
-	return string(b)
 }
 
 // limitedBuffer keeps the first few KiB a module writes to stderr (a Go

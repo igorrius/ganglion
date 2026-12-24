@@ -88,7 +88,9 @@ flowchart LR
 - **Each call gets a fresh instance**, as now (R-RUN-2). The engine is compiled on the first JavaScript
   module, so a node without one pays nothing.
 - **Limits.** `limits.memory` is QuickJS's heap limit and `limits.timeout` the context's deadline. The
-  stack limit is 512 KiB **(call)**.
+  stack limit is 40 KiB, about 120 nested calls **(call)**: the engine is built with a WebAssembly
+  stack of 64 KiB, and measured limits of 64 KiB and more let an endless recursion break the instance
+  instead of throwing a `RangeError`.
 - **Time.** The prelude makes `Date` read the node's clock, so a trial's virtual time works. The library
   has no option for the clock.
 - **`builder`.** A folder is JavaScript when its manifest says so. The build compiles `main.js` without
