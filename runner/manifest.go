@@ -27,7 +27,8 @@ const (
 type Manifest struct {
 	Name         string               `yaml:"name"`
 	Version      int                  `yaml:"version"`
-	ABI          int                  `yaml:"abi"` // the module ABI it speaks (ADR-0011); missing reads as 1
+	ABI          int                  `yaml:"abi"`      // the module ABI it speaks (ADR-0011); missing reads as 1
+	Language     Language             `yaml:"language"` // what the module's code is; missing is WebAssembly (R-RUN-21)
 	Triggers     []Trigger            `yaml:"triggers"`
 	Capabilities Capabilities         `yaml:"capabilities"`
 	Ports        Ports                `yaml:"ports"` // typed ends for links (R-BUS-5)
@@ -37,6 +38,16 @@ type Manifest struct {
 	Limits       Limits               `yaml:"-"`
 	Escalate     []Escalation         `yaml:"escalate"`
 }
+
+// Language says what a module's code is, and so which engine runs it.
+type Language string
+
+// The languages of a manifest. A module compiled to WebAssembly names none,
+// whatever it was written in.
+const (
+	LanguageWasm Language = ""
+	LanguageJS   Language = "js"
+)
 
 // Trigger starts a module: a cron schedule, a tool call by the model or a
 // change of a cell it listens to.
@@ -183,6 +194,9 @@ var (
 
 // checkV2 validates triggers, cells and config keys.
 func (m Manifest) checkV2() error {
+	if m.Language != LanguageWasm && m.Language != LanguageJS {
+		return fmt.Errorf("language %q: the only one a manifest names is js; a WebAssembly module leaves the field out", m.Language)
+	}
 	if err := m.checkTriggers(); err != nil {
 		return err
 	}

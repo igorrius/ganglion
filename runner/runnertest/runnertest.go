@@ -5,6 +5,7 @@ package runnertest
 
 import (
 	"context"
+	_ "embed" // the JavaScript probe
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -51,6 +52,12 @@ func BuildProbe() ([]byte, error) {
 	}
 	return os.ReadFile(out)
 }
+
+// JSProbe is the probe module in JavaScript: the same operations for the same
+// suite (R-RUN-21).
+//
+//go:embed probe/probe.js
+var JSProbe []byte
 
 type env struct {
 	load     Loader

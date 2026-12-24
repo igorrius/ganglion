@@ -39,7 +39,7 @@ func ForgetKept() { kept.forget(context.Background()) }
 func KeepsBuildOf(mod *Module) bool {
 	kept.mu.Lock()
 	defer kept.mu.Unlock()
-	return len(kept.builds) > 0 && cacheKey(kept.builds[0].compiled) == cacheKey(mod.compiled)
+	return len(kept.builds) > 0 && cacheKey(kept.builds[0].compiled) == cacheKey(mod.eng.(*wasmEngine).compiled)
 }
 
 func cacheKey(c wazero.CompiledModule) [32]byte {

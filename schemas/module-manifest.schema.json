@@ -10,6 +10,7 @@
     "name": { "type": "string", "minLength": 1 },
     "version": { "type": "integer", "minimum": 0 },
     "abi": { "description": "The module ABI the module speaks (ADR-0011); missing means 1. A core refuses an ABI it does not support (ADR-0041).", "type": "integer", "minimum": 1 },
+    "language": { "description": "What the module's code is: js for a JavaScript module (main.js). Left out for a module compiled to WebAssembly (ADR-0130).", "type": "string", "enum": ["js"] },
     "triggers": {
       "description": "When the module runs: on a cron schedule, as a tool the agent calls, when cells change, or when a browser asks the edge's loopback listener.",
       "type": "array",

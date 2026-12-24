@@ -4,6 +4,7 @@ go 1.27.3
 
 require (
 	github.com/igorrius/promtop v0.5.1
+	github.com/igorrius/qjs v0.1.2
 	github.com/nats-io/jwt/v2 v2.8.3
 	github.com/nats-io/nats-server/v2 v2.15.3
 	github.com/nats-io/nats.go v1.56.0
