@@ -18,7 +18,7 @@ The tags are:
 
 In 0.x a new minor version can change the configuration or stored formats, so pin a line or a version once you rely on the node. The [package page](https://github.com/igorrius/ganglion/pkgs/container/ganglion) lists every published version. `ganglion version` inside the container prints the release tag.
 
-The image is about 1.2 GB. Most of it is the Rust toolchain that module builds need. It also holds the `claude` CLI.
+The image is about 1.2 GB. Most of it is the Rust toolchain that modules written in Rust need. It also holds the `claude` CLI.
 
 To check that an image was built by the project's release workflow from the repository, use the GitHub CLI:
 

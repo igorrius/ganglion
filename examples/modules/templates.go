@@ -1,4 +1,4 @@
-// Package templates holds the module templates the node ships: the crates
+// Package templates holds the module templates the node ships: the folders
 // module.import copies into a workspace as the start of a module the agent
 // writes (spec R-RDR-1, R-RUN-15..17). They are embedded in the binary, so a
 // node's templates are those of its own version, as its built-in skills are.
@@ -20,6 +20,7 @@ import (
 //go:embed reader-template/README.md reader-template/manifest.yaml reader-template/examples.yaml reader-template/src
 //go:embed reflex-template/.gitignore reflex-template/Cargo.lock reflex-template/Cargo.toml
 //go:embed reflex-template/README.md reflex-template/manifest.yaml reflex-template/examples.yaml reflex-template/src
+//go:embed reader-js/README.md reader-js/manifest.yaml reader-js/examples.yaml reader-js/main.js
 //go:embed web-template/.gitignore web-template/Cargo.lock web-template/Cargo.toml
 //go:embed web-template/README.md web-template/manifest.yaml web-template/examples.yaml web-template/src web-template/assets
 var files embed.FS
