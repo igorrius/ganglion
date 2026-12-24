@@ -30,7 +30,7 @@ type Desired struct {
 	V       int    `json:"v"`
 	Module  string `json:"module"`  // the short name
 	Version string `json:"version"` // the manifest's version, for the owner's words
-	// SHA256 is the build's modstore.Digest, over the .wasm and the
+	// SHA256 is the build's modstore.Digest, over the code and the
 	// manifest: what the edge checks the files by before it runs anything.
 	SHA256 string         `json:"sha256"`
 	Config map[string]any `json:"config,omitempty"`
@@ -100,7 +100,7 @@ func (d Deliverer) Deliver(ctx context.Context, edge string, a modstore.Active, 
 	if err != nil {
 		return fmt.Errorf("edge: %s: the manifest does not load: %w", a.Module, err)
 	}
-	if err := d.Bus.PutModule(ctx, short, a.SHA256, a.Wasm, a.Manifest); err != nil {
+	if err := d.Bus.PutModule(ctx, short, a.SHA256, a.Code, a.Manifest); err != nil {
 		return err
 	}
 	value, err := json.Marshal(Desired{V: DeliveryVersion, Module: short, Version: strconv.Itoa(m.Version), SHA256: a.SHA256, Config: config})

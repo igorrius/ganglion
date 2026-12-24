@@ -54,7 +54,7 @@ func TestTheReflexTemplateNotifiesOnALowValue(t *testing.T) {
 		t.Skip("it fetches crates from crates.io: set GANGLION_NET_TESTS=1 (make test-net)")
 	}
 	art := buildTemplate(t, "reflex-template")
-	reflex := modstore.Active{Module: "local/reflex-template", SHA256: art.SHA256, Wasm: art.Wasm, Manifest: art.Manifest}
+	reflex := modstore.Active{Module: "local/reflex-template", SHA256: art.SHA256, Code: art.Code, Manifest: art.Manifest}
 	e := newModulesBusEnv(t, active(t, "local/producer", producerReportsValue), reflex)
 	e.start(t)
 	e.waitCellConsumers(t, "cells_reflex-template")
@@ -96,7 +96,7 @@ func TestTheTemplatesPassTheirOwnExamples(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			rep, err := modtrial.Run(t.Context(), art.Wasm, m, name, ex, modtrial.Options{Start: time.Now()})
+			rep, err := modtrial.Run(t.Context(), art.Code, m, name, ex, modtrial.Options{Start: time.Now()})
 			if err != nil {
 				t.Fatal(err)
 			}

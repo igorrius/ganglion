@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/igorrius/ganglion/modstore"
+	"github.com/igorrius/ganglion/runner"
 	"github.com/igorrius/ganglion/settings"
 )
 
@@ -24,7 +25,7 @@ import (
 // refused and the one before it keeps running; either way the edge writes
 // what it runs to actual.<edge>.<module>.
 
-// MaxModuleFile is the largest .wasm or manifest an edge fetches: the
+// MaxModuleFile is the largest code file (a .wasm or a .js) or manifest an edge fetches: the
 // builder's own limit on a .wasm.
 const MaxModuleFile = 16 << 20
 
@@ -237,7 +238,7 @@ func (c *Converger) Apply(ctx context.Context, u Update) {
 	case c.wasRefused(ctx, u.Module, d.SHA256):
 		return
 	}
-	wasm, manifest, err := c.fetch(ctx, u.Module, d.SHA256)
+	code, manifest, err := c.fetch(ctx, u.Module, d.SHA256)
 	if err != nil {
 		// The link or the core may be at fault: not kept, tried again at the
 		// next start of the watch.
@@ -245,12 +246,12 @@ func (c *Converger) Apply(ctx context.Context, u Update) {
 		c.report(ctx, u.Module, d.SHA256, modstore.EdgeRefused, "its files cannot be fetched from the core")
 		return
 	}
-	if modstore.Digest(wasm, manifest) != d.SHA256 {
+	if modstore.Digest(code, manifest) != d.SHA256 {
 		c.Log.Warn("edge: a delivered module's files do not match its digest; nothing of it runs", "module", module)
 		c.refuse(ctx, u.Module, d.SHA256, "its files do not match the digest the core wrote")
 		return
 	}
-	b := modstore.Build{Module: module, Wasm: wasm, Manifest: manifest, By: "core", Note: "delivered by the core"}
+	b := modstore.Build{Module: module, Code: code, Manifest: manifest, Language: string(runner.LanguageOf(manifest)), By: "core", Note: "delivered by the core"}
 	if err := c.Host.Check(ctx, b, d.Config); err != nil {
 		c.refuse(ctx, u.Module, d.SHA256, err.Error())
 		return

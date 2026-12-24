@@ -130,7 +130,7 @@ func TestTrialRefusedFileAndNoFile(t *testing.T) {
 func TestTrialNamesALoadFailureInTheNodesWords(t *testing.T) {
 	e := newEnv(t)
 	b := build(t, probeManifest)
-	b.Wasm = []byte("\x00asm\x01\x00\x00\x00" + hostile)
+	b.Code = []byte("\x00asm\x01\x00\x00\x00" + hostile)
 	_, err := e.host.Trial(context.Background(), b, []byte("examples:\n  - name: t\n    steps:\n      - trigger: {tool: status}\n"), nil)
 	if !errors.Is(err, modhost.ErrCheckFailed) || strings.Contains(err.Error(), "IGNORE") {
 		t.Fatalf("err %v", err)

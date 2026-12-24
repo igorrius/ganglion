@@ -1,7 +1,8 @@
 // Package builder turns a module's source in the workspace into the two files
-// the module store installs, a WebAssembly binary and its manifest (R-RUN-9,
-// ADR-0061). The build runs in the command sandbox on a temporary copy of the
-// source and leaves nothing behind.
+// the module store installs, its code and its manifest (R-RUN-9, ADR-0061).
+// A Rust build runs in the command sandbox on a temporary copy of the source
+// and leaves nothing behind; a JavaScript module's code is its source, which
+// is checked and never run (R-RUN-21, ADR-0130).
 package builder
 
 import (
@@ -12,10 +13,12 @@ import (
 // Language is what a module is written in.
 type Language string
 
-// The languages a source folder may be in. Only Rust is built in M4
-// (ADR-0063): the others are detected and refused with ErrNoBuilder.
+// The languages a source folder may be in. Rust and JavaScript are built
+// (ADR-0063, ADR-0130): the others are detected and refused with
+// ErrNoBuilder.
 const (
 	Rust   Language = "rust"
+	JS     Language = "js"
 	Go     Language = "go"
 	TinyGo Language = "tinygo"
 )
@@ -47,11 +50,11 @@ func (p ProgressFunc) report(n int) {
 
 // Artifact is what a build made.
 type Artifact struct {
-	Wasm     []byte
+	Code     []byte // the .wasm, or a JavaScript module's main.js
 	Manifest []byte // the source folder's manifest.yaml
 	Language Language
 	// SHA256 is the build's identity, the digest modstore.Digest makes over
-	// both files: the sha256 of the sha256 of the wasm followed by the sha256
+	// both files: the sha256 of the sha256 of the code followed by the sha256
 	// of the manifest, in hex.
 	SHA256 string
 }

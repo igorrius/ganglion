@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/igorrius/ganglion/builder"
 	"github.com/igorrius/ganglion/internal/redact"
 	"github.com/igorrius/ganglion/internal/text"
 	"github.com/igorrius/ganglion/modstore"
@@ -31,6 +32,7 @@ type window struct {
 	SHA256   string            `json:"sha256"`
 	Version  int               `json:"version"`
 	Size     int               `json:"size"`
+	Language string            `json:"language"`
 	Rights   modstore.Rights   `json:"rights"`
 	Widening modstore.Rights   `json:"widening"`
 	About    map[string]string `json:"about"` // the node's tool name → the description the agent reads
@@ -59,7 +61,7 @@ func windowOf(b modstore.Build, p modstore.Plan, m runner.Manifest) window {
 			about[short+"."+t.Tool] = t.Description()
 		}
 	}
-	w := window{Module: b.Module, SHA256: p.SHA256, Version: p.Version, Size: p.Size, Rights: p.Rights, Widening: p.Widening, About: about}
+	w := window{Module: b.Module, SHA256: p.SHA256, Version: p.Version, Size: p.Size, Language: b.Language, Rights: p.Rights, Widening: p.Widening, About: about}
 	if len(p.Rights.Pages) > 0 {
 		w.Address = "/" + short + "/"
 	}
@@ -147,6 +149,20 @@ const digestShown = 6
 // span, so it cannot draw a line or hide text.
 func windowText(sp texts.Speaker, w window) string { return blockText(sp, w, false) }
 
+// languageShown is a build's language by its own name, the same in every
+// language of the chat.
+func languageShown(lang string) string {
+	switch builder.Language(lang) {
+	case builder.Rust:
+		return "Rust"
+	case builder.JS:
+		return "JavaScript"
+	case builder.Go, builder.TinyGo:
+		return "Go"
+	}
+	return "WebAssembly"
+}
+
 // aboutShort bounds a tool's description in a compact block.
 const aboutShort = 80
 
@@ -161,7 +177,7 @@ func blockText(sp texts.Speaker, w window, compact bool) string {
 	r := w.Rights
 	lines = append(lines,
 		sp.Text(texts.AskModuleInstall, texts.Vars{"module": modstore.LocalPrefix + item(modstore.ShortName(w.Module)), "version": strconv.Itoa(w.Version),
-			"size": status.Bytes(int64(w.Size)), "digest": w.SHA256[:digestShown] + "…"}))
+			"language": languageShown(w.Language), "size": status.Bytes(int64(w.Size)), "digest": w.SHA256[:digestShown] + "…"}))
 	if w.Outside {
 		lines = append(lines, sp.Text(texts.AskModuleOutside, nil))
 	}

@@ -41,8 +41,8 @@ func newFakeCore() *fakeCore {
 func (c *fakeCore) offer(b modstore.Build) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	d := modstore.Digest(b.Wasm, b.Manifest)
-	c.files[d] = [2][]byte{b.Wasm, b.Manifest}
+	d := modstore.Digest(b.Code, b.Manifest)
+	c.files[d] = [2][]byte{b.Code, b.Manifest}
 	return d
 }
 
@@ -316,7 +316,7 @@ func TestEdgeRefusesWhatItCannotTrust(t *testing.T) {
 	// The desired key names a digest; the files under it are another build.
 	wrong := strings.Repeat("ab", 32)
 	e.core.mu.Lock()
-	e.core.files[wrong] = [2][]byte{v4.Wasm, v4.Manifest}
+	e.core.files[wrong] = [2][]byte{v4.Code, v4.Manifest}
 	e.core.mu.Unlock()
 	e.apply(told(t, wrong, "4"))
 	if a := e.core.said(t); a.Result != modstore.EdgeRefused || a.Desired != wrong || !strings.Contains(a.Reason, "do not match the digest") {
@@ -324,7 +324,7 @@ func TestEdgeRefusesWhatItCannotTrust(t *testing.T) {
 	}
 
 	// The .wasm under the right digest is changed after the core wrote it.
-	tampered := append([]byte{}, v4.Wasm...)
+	tampered := append([]byte{}, v4.Code...)
 	tampered[len(tampered)-1] ^= 0xff
 	e.core.mu.Lock()
 	e.core.files[d4] = [2][]byte{tampered, v4.Manifest}
@@ -336,7 +336,7 @@ func TestEdgeRefusesWhatItCannotTrust(t *testing.T) {
 
 	// A desired key of another edge is not acted on, nor answered.
 	e.core.mu.Lock()
-	e.core.files[d4] = [2][]byte{v4.Wasm, v4.Manifest}
+	e.core.files[d4] = [2][]byte{v4.Code, v4.Manifest}
 	e.core.mu.Unlock()
 	n, before := e.core.fetched(), e.core.said(t)
 	other := told(t, d4, "4")

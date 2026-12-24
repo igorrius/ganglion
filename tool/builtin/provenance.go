@@ -26,10 +26,11 @@ const (
 	maxLock       = 1 << 20   // a Cargo.lock
 )
 
-// Files of a Rust module the dependency check reads.
+// Files the dependency check reads.
 const (
-	cargoLock = "Cargo.lock"
-	cargoToml = "Cargo.toml"
+	manifestYAML = "manifest.yaml"
+	cargoLock    = "Cargo.lock"
+	cargoToml    = "Cargo.toml"
 )
 
 // sourceProvenance is the node's record of a module folder as its own tools
@@ -106,7 +107,8 @@ func (m Modules) saveProvenance(name string, rec sourceProvenance) error {
 // ownSource reports whether the folder of module name is the agent's own
 // work: every file in it has a recorded digest equal to its own and no
 // recorded file is missing, and its dependencies are the examples' crates
-// (vettedCrates; owner, 2026-11-10). A missing or unreadable record, or a
+// (vettedCrates; owner, 2026-11-10) or, for a JavaScript module, there are
+// none. A missing or unreadable record, or a
 // folder that cannot be digested, is not (fail closed): the answers about it
 // stay outside content (R-RUN-13, R-RUN-17).
 func (m Modules) ownSource(name string) bool {
@@ -125,7 +127,20 @@ func (m Modules) ownSource(name string) bool {
 	if err != nil || !maps.Equal(now, rec.Files) {
 		return false
 	}
-	return m.vettedCrates(dir, rec.Files)
+	return isJS(dir, rec.Files) || m.vettedCrates(dir, rec.Files)
+}
+
+// isJS reports whether the module in dir is JavaScript by its manifest as
+// recorded: its build runs nothing and takes one file, so no dependency can
+// write into it or into its answer (R-RUN-21).
+func isJS(dir string, files map[string]string) bool {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = root.Close() }()
+	manifest, err := readRecorded(root, manifestYAML, files)
+	return err == nil && builder.IsJS(manifest)
 }
 
 // readProvenance reads the record of module name.

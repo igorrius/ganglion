@@ -83,7 +83,7 @@ ask.persona: "Зробити це моїм описом? Він збережет
 ask.skill_script: "Запустити скрипт навички {name}?\n{about}\nВвід:\n{input}"
 ask.host_exec: "Виконати цю команду?\n{command}\n{line}{warning}\n{reason}"
 ask.plan: "Виконати цей план? Одне натискання дозволяє рівно перелічені в ньому команди, у цьому чаті, на годину, і нічого більше.\n\n{plan}"
-ask.module_install: "Встановити {module} (версія {version}, {size}, {digest})?"
+ask.module_install: "Встановити {module} (версія {version}, {language}, {size}, {digest})?"
 ask.module_network: "• Мережа: {items}"
 ask.module_secrets: "• Секрети, які він читає: {items}"
 ask.module_creates: "• Створює комірки: {items}"

@@ -136,7 +136,7 @@ func TestBackupAcceptance(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifest := []byte(backupAcceptManifest)
-	if o, err := do.MustInvoke[*modstore.Store](i).InstallLocal(ctx, modstore.Build{Module: "local/probe", Wasm: wasm, Manifest: manifest,
+	if o, err := do.MustInvoke[*modstore.Store](i).InstallLocal(ctx, modstore.Build{Module: "local/probe", Code: wasm, Manifest: manifest,
 		Language: "go", By: "telegram:user:42"}, modstore.Digest(wasm, manifest)); err != nil || o.Result != modstore.ResultInstalled {
 		t.Fatalf("install: %+v, %v", o, err)
 	}
@@ -227,7 +227,7 @@ func TestBackupAcceptance(t *testing.T) {
 		t.Fatalf("the import folder is left: %v", err)
 	}
 	act, err := do.MustInvoke[*modstore.Store](j).ActiveLocal(ctx)
-	if err != nil || len(act) != 1 || act[0].Module != "local/probe" || !bytes.Equal(act[0].Wasm, wasm) {
+	if err != nil || len(act) != 1 || act[0].Module != "local/probe" || !bytes.Equal(act[0].Code, wasm) {
 		t.Fatalf("the module: %d active, %v", len(act), err)
 	}
 	topics, err := memory.New(do.MustInvoke[*gitrepo.Repo](j), factGuard{}, time.Now).Topics()

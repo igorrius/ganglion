@@ -155,7 +155,7 @@ func TestBuildRunsCargoInTheCopyWithATemporaryEnvironment(t *testing.T) {
 	if strings.Contains(strings.Join(c.env, "\n"), "secret-token-value") || envValue(c.env, "TELEGRAM_BOT_TOKEN") != "" {
 		t.Fatal("a node variable reached the build's environment")
 	}
-	if string(art.Manifest) != rustFiles["manifest.yaml"] || art.Language != Rust || !slices.Equal(art.Wasm, fake.wasm) {
+	if string(art.Manifest) != rustFiles["manifest.yaml"] || art.Language != Rust || !slices.Equal(art.Code, fake.wasm) {
 		t.Fatalf("artifact = %+v", art)
 	}
 	left, _ := os.ReadDir(tmp)
@@ -171,7 +171,7 @@ func TestArtifactIdentityIsTheStoresDigest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := modstore.Digest(art.Wasm, art.Manifest); art.SHA256 != want {
+	if want := modstore.Digest(art.Code, art.Manifest); art.SHA256 != want {
 		t.Fatalf("SHA256 = %s, modstore.Digest = %s", art.SHA256, want)
 	}
 }
@@ -614,13 +614,13 @@ func buildAndCheck(t *testing.T, b *Local, src Source) Log {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, log)
 	}
-	t.Logf("built %d bytes, sha %s\n%s", len(art.Wasm), art.SHA256, log)
+	t.Logf("built %d bytes, sha %s\n%s", len(art.Code), art.SHA256, log)
 	leftNothing(t, b)
 	m, err := runner.ParseManifest(art.Manifest)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mod, err := runner.Load(t.Context(), art.Wasm, m, runner.Deps{State: runner.NewMemState()})
+	mod, err := runner.Load(t.Context(), art.Code, m, runner.Deps{State: runner.NewMemState()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -653,7 +653,7 @@ func TestARealRustModuleWithADependencyBuilds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, log)
 	}
-	t.Logf("built %d bytes\n%s", len(art.Wasm), log)
+	t.Logf("built %d bytes\n%s", len(art.Code), log)
 	if !strings.Contains(string(log), "Compiling itoa") {
 		t.Fatalf("the dependency was not built:\n%s", log)
 	}

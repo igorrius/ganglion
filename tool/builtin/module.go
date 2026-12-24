@@ -236,7 +236,7 @@ type buildRecord struct {
 // buildPath is the path of a build's file with ext.
 func (m Modules) buildPath(sha, ext string) string { return filepath.Join(m.Builds, sha+ext) }
 
-// saveBuild writes a build's wasm, manifest and record into the builds
+// saveBuild writes a build's code, manifest and record into the builds
 // folder, each through a temporary file and a rename.
 func (m Modules) saveBuild(a builder.Artifact, rec buildRecord) error {
 	if err := os.MkdirAll(m.Builds, 0o700); err != nil {
@@ -249,7 +249,7 @@ func (m Modules) saveBuild(a builder.Artifact, rec buildRecord) error {
 	for _, f := range []struct {
 		ext  string
 		data []byte
-	}{{".wasm", a.Wasm}, {".yaml", a.Manifest}, {".json", meta}} {
+	}{{runner.LanguageOf(a.Manifest).FileExt(), a.Code}, {".yaml", a.Manifest}, {".json", meta}} {
 		if err := writeFile(m.buildPath(a.SHA256, f.ext), f.data); err != nil {
 			return err
 		}
@@ -310,14 +310,14 @@ func (m Modules) loadBuild(sha string) (modstore.Build, error) {
 	if !digestPattern.MatchString(sha) {
 		return modstore.Build{}, errors.New("build is the 64-character digest module.build answered")
 	}
-	wasm, err := os.ReadFile(m.buildPath(sha, ".wasm"))
+	manifest, err := os.ReadFile(m.buildPath(sha, ".yaml"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return modstore.Build{}, errNoBuild
 	}
 	if err != nil {
 		return modstore.Build{}, err
 	}
-	manifest, err := os.ReadFile(m.buildPath(sha, ".yaml"))
+	code, err := os.ReadFile(m.buildPath(sha, runner.LanguageOf(manifest).FileExt()))
 	if err != nil {
 		return modstore.Build{}, errNoBuild
 	}
@@ -326,10 +326,10 @@ func (m Modules) loadBuild(sha string) (modstore.Build, error) {
 	if err != nil || json.Unmarshal(raw, &rec) != nil {
 		return modstore.Build{}, errNoBuild
 	}
-	if modstore.Digest(wasm, manifest) != sha {
+	if modstore.Digest(code, manifest) != sha {
 		return modstore.Build{}, modstore.ErrBuildMismatch
 	}
-	return modstore.Build{Module: rec.Module, Wasm: wasm, Manifest: manifest, Language: rec.Language, Note: rec.Note, Commit: rec.Commit}, nil
+	return modstore.Build{Module: rec.Module, Code: code, Manifest: manifest, Language: rec.Language, Note: rec.Note, Commit: rec.Commit}, nil
 }
 
 // plan plans b against the node as it is now: its secrets, the module's

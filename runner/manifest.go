@@ -49,6 +49,27 @@ const (
 	LanguageJS   Language = "js"
 )
 
+// LanguageOf is the language a manifest names, read without checking the
+// rest of it: what a store needs to know which file holds the code. A
+// manifest that does not read names none.
+func LanguageOf(manifest []byte) Language {
+	var m struct {
+		Language Language `yaml:"language"`
+	}
+	if yaml.Unmarshal(manifest, &m) != nil {
+		return LanguageWasm
+	}
+	return m.Language
+}
+
+// FileExt is the extension of the file a module's code is kept in.
+func (l Language) FileExt() string {
+	if l == LanguageJS {
+		return ".js"
+	}
+	return ".wasm"
+}
+
 // Trigger starts a module: a cron schedule, a tool call by the model or a
 // change of a cell it listens to.
 type Trigger struct {

@@ -175,8 +175,8 @@ func NewLab(ctx context.Context, b Bootstrap, logger *slog.Logger, o LabOptions)
 // tools, cells and cron job exist when the node starts.
 func installLabModules(ctx context.Context, i do.Injector, admin string, mods []LabModule) error {
 	for _, m := range mods {
-		b := modstore.Build{Module: modstore.LocalPrefix + m.Name, Wasm: m.Wasm, Manifest: m.Manifest, Language: "go", By: admin}
-		o, err := do.MustInvoke[*modstore.Store](i).InstallLocal(ctx, b, modstore.Digest(b.Wasm, b.Manifest))
+		b := modstore.Build{Module: modstore.LocalPrefix + m.Name, Code: m.Wasm, Manifest: m.Manifest, Language: "go", By: admin}
+		o, err := do.MustInvoke[*modstore.Store](i).InstallLocal(ctx, b, modstore.Digest(b.Code, b.Manifest))
 		if err != nil || o.Result != modstore.ResultInstalled {
 			return fmt.Errorf("lab: install module %s: %v %v", m.Name, o.Result, err)
 		}
