@@ -53,22 +53,32 @@ func TestTheReflexTemplateNotifiesOnALowValue(t *testing.T) {
 	if os.Getenv("GANGLION_NET_TESTS") == "" {
 		t.Skip("it fetches crates from crates.io: set GANGLION_NET_TESTS=1 (make test-net)")
 	}
-	art := buildTemplate(t, "reflex-template")
-	reflex := modstore.Active{Module: "local/reflex-template", SHA256: art.SHA256, Code: art.Code, Manifest: art.Manifest}
+	notifiesOnALowValue(t, "reflex-template", buildTemplate(t, "reflex-template"))
+}
+
+// The JavaScript reflex does the same, with no crates to fetch.
+func TestTheReflexJSTemplateNotifiesOnALowValue(t *testing.T) {
+	notifiesOnALowValue(t, "reflex-js", buildJSTemplate(t, "reflex-js"))
+}
+
+func notifiesOnALowValue(t *testing.T, name string, art builder.Artifact) {
+	t.Helper()
+	module := "local/" + name
+	reflex := modstore.Active{Module: module, SHA256: art.SHA256, Code: art.Code, Manifest: art.Manifest}
 	e := newModulesBusEnv(t, active(t, "local/producer", producerReportsValue), reflex)
 	e.start(t)
-	e.waitCellConsumers(t, "cells_reflex-template")
+	e.waitCellConsumers(t, "cells_"+name)
 
 	e.runCron(t, "local/producer", "slot-1")
 	waitFor(t, "the reflex's notice", func() bool { return len(e.notifies(t)) == 1 })
 	got := e.notifies(t)
-	if got[0].p.Module != "local/reflex-template" || got[0].p.Text != "producer.value fell below 30: it is 12" {
+	if got[0].p.Module != module || got[0].p.Text != "producer.value fell below 30: it is 12" {
 		t.Fatalf("notifies %+v", got)
 	}
 
 	// still low: the episode is said once
 	e.runCron(t, "local/producer", "slot-2")
-	waitFor(t, "the second change to be handled", func() bool { return len(e.cellRuns("local/reflex-template")) == 2 })
+	waitFor(t, "the second change to be handled", func() bool { return len(e.cellRuns(module)) == 2 })
 	if got := e.notifies(t); len(got) != 1 {
 		t.Fatalf("a second message: %+v", got)
 	}
@@ -88,15 +98,21 @@ func TestTheTemplatesPassTheirOwnExamples(t *testing.T) {
 	}
 }
 
-// The JavaScript reader needs no crates and no sandbox, so its build and its
-// examples run everywhere.
-func TestTheReaderJSTemplatePassesItsOwnExamples(t *testing.T) {
-	const name = "reader-js"
+// The JavaScript templates need no crates and no sandbox, so their builds and
+// their examples run everywhere.
+func TestTheReaderJSAndReflexJSTemplatesPassTheirOwnExamples(t *testing.T) {
+	for _, name := range []string{"reader-js", "reflex-js"} {
+		t.Run(name, func(t *testing.T) { passesItsExamples(t, name, buildJSTemplate(t, name)) })
+	}
+}
+
+func buildJSTemplate(t *testing.T, name string) builder.Artifact {
+	t.Helper()
 	art, log, err := builder.NewLocal(nil, builder.DefaultLocalConfig()).Build(t.Context(), builder.Source{Name: name, Dir: filepath.Join(templatesRoot, name)})
 	if err != nil {
 		t.Fatalf("%v\n%s", err, log)
 	}
-	passesItsExamples(t, name, art)
+	return art
 }
 
 // passesItsExamples runs the examples.yaml of the template on its build.
