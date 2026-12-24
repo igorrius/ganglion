@@ -713,14 +713,16 @@ escalate:                    # when to call the model
 - **R-RUN-3.** Unexpected data or a module error emits a `module.exception`
   event to the agent.
 - **R-RUN-4.** One artifact for ARM, x86 and RISC-V. On amd64/arm64 wazero
-  compiles to native code; on 32-bit ARM and RISC-V it interprets.
+  compiles to native code; on 32-bit ARM and RISC-V it interprets, so a
+  JavaScript module (R-RUN-21) does not suit those nodes.
 - **R-RUN-5.** Modules use ganglion's own ABI on wazero, not Extism
   ([ADR-0011](adr/0011-module-abi.md)): every host call, HTTP included, goes
   through our code, so policies, audit and timeouts apply to each request,
   and a failed request is an error the module handles, not a trap. Module
   glue exists for Go/TinyGo (`pdk/guest`) and Rust
   (`examples/modules/reader-template/src/guest.rs`); a new
-  language needs its own small glue.
+  language needs its own small glue. A JavaScript module (R-RUN-21) reaches
+  the same host functions, with the same checks, through QuickJS.
 - **R-RUN-6.** Every node sets a soft memory limit (`GOMEMLIMIT`): the
   operator's own `GOMEMLIMIT` when set, else from its config, else about
   80% of its container's memory limit (cgroup v2
@@ -810,9 +812,11 @@ escalate:                    # when to call the model
     cell ownership, and, in a throwaway instance before anything changes,
     that the module loads and that its `health` passes; a new version that
     then does not start is rolled back to the one it replaced;
-  - the language follows [ADR-0063](adr/0063-module-language.md): Rust by
-    default, TinyGo for existing Go code, standard Go only when TinyGo
-    cannot.
+  - the language follows
+    [ADR-0130](adr/0130-simple-modules-in-javascript-on-quickjs-beside-rust.md):
+    JavaScript for a simple module (a few requests, JSON, rules), Rust for
+    the rest; TinyGo for existing Go code and standard Go only when TinyGo
+    cannot ([ADR-0063](adr/0063-module-language.md)).
 - **R-RUN-10.** Every version of a module stays in its journal: who built
   it, the note "why" (the agent's or the owner's words, never the module's),
   the workspace commit it was built from, and its runs, failures and
@@ -997,6 +1001,20 @@ escalate:                    # when to call the model
   module name is shown only where it fits the node's name pattern. A row
   that cannot be written is logged and counted; it never fails the run
   ([ADR-0092](adr/0092-a-bounded-run-journal-per-module-with-the-chain-copied-in.md)).
+- **R-RUN-21.** A module may be written in JavaScript (owner, 2026-12-24,
+  [ADR-0130](adr/0130-simple-modules-in-javascript-on-quickjs-beside-rust.md),
+  [design](design/js-modules-design.md)):
+  - it is one file, `main.js`, and its manifest says `language: js`; with no
+    `language` a module is WebAssembly. The file is what is installed and
+    run: nothing is bundled or downloaded, and it imports nothing;
+  - it runs in QuickJS inside wazero, a fresh instance for each call, with
+    the manifest's memory and time limits, no file system, no network and no
+    process of its own. Its host functions are those of a WebAssembly
+    module, with the same checks and answers;
+  - its build checks the syntax without running the code and needs no
+    toolchain, so every node can build it;
+  - its trial, install window, journal, rollback and delivery to an edge are
+    those of any `local/…` module.
 
 Resources, measured in P0 on amd64 under a 128 MB limit (task 0.5,
 [research note](research/2026-11-01-runner-memory.md)); arm64 confirmation
@@ -2316,8 +2334,9 @@ it then runs on its own.
 1. The model describes the contract: trigger, inputs, tools, output, when to
    call the model.
 2. It writes the code and tests in the language
-   [ADR-0063](adr/0063-module-language.md) picks: Rust by default for small
-   system modules (HTTP, JSON, arithmetic), TinyGo when Go code already
+   [ADR-0130](adr/0130-simple-modules-in-javascript-on-quickjs-beside-rust.md)
+   and [ADR-0063](adr/0063-module-language.md) pick: JavaScript for simple
+   modules (HTTP, JSON, rules), Rust for heavier ones, TinyGo when Go code already
    exists and TinyGo compiles it, standard Go only when TinyGo cannot and a
    rewrite does not pay. The model uses the `code` purpose (R-RTR-6).
 3. The build goes through the `Builder` interface of R-RUN-9: the core
@@ -2741,7 +2760,7 @@ on or after 2026-11-27 ([ADR-0105](adr/0105-start-p2-with-the-bus-ports-edges-an
 |---|---|---|
 | **P0 · Recon** | Repository skeleton; Deye monitor hand-written in WASM with `http.fetch`; evaluate Extism, MCP transports and A2A; compare module languages (TinyGo, Go, Rust); measure runner RAM | The module runs in wazero; resources measured; ABI decided (done: own ABI, ADR-0011) |
 | **P1 · All-in-one** | Core + runner in one process: state cells, inbox/outbox and Telegram, then the agent (history, rule-based router, one API provider, memory, skills, policies); the Deye module as its first reflex, built and installed by the agent; one config file; the agent changes the system's configuration with the owner's approval; migrate the family bot ([milestones](https://github.com/igorrius/ganglion/milestones)) | Deye runs on cron without the model, its versions journaled; the bot replaces the current one and costs less |
-| **P2 · Network** | Starts with M8–M11 (owner, 2026-11-21, [ADR-0105](adr/0105-start-p2-with-the-bus-ports-edges-and-http-modules.md), 9.9); reading files sent to the agent (7.18) is a milestone of its own beside them (owner, 2026-12-04, [ADR-0119](adr/0119-fetch-a-sent-file-when-the-agent-opens-it-and-keep-it-in-a-store-with-a-ttl.md)): the bus on NATS in the core, cells in KV, ports and links, security and edges, HTTP modules on an edge's loopback. Then: claude CLI worker; watchdog; MQTT devices; policies on the runner; embedding memory; router classifier | Link loss without data loss; module update on an edge and rollback with one command |
+| **P2 · Network** | Starts with M8–M11 (owner, 2026-11-21, [ADR-0105](adr/0105-start-p2-with-the-bus-ports-edges-and-http-modules.md), 9.9); reading files sent to the agent (7.18) is a milestone of its own beside them (owner, 2026-12-04, [ADR-0119](adr/0119-fetch-a-sent-file-when-the-agent-opens-it-and-keep-it-in-a-store-with-a-ttl.md)), and so are simple modules in JavaScript (R-RUN-21; owner, 2026-12-24, [ADR-0130](adr/0130-simple-modules-in-javascript-on-quickjs-beside-rust.md)): the bus on NATS in the core, cells in KV, ports and links, security and edges, HTTP modules on an edge's loopback. Then: claude CLI worker; watchdog; MQTT devices; policies on the runner; embedding memory; router classifier | Link loss without data loss; module update on an edge and rollback with one command |
 | **P3 · Skill compilation** | The model writes contract, code and tests; build on a worker; signed one-click install; repair on `module.crashloop`; agent-written MCP modules; Home Assistant | The model compiled and updated a module on its own; public release 0.1, with an announcement (the repository itself is open since P1, [ADR-0082](adr/0082-open-the-repository-now-and-keep-the-announced-release-in-p3.md)) |
 
 ### 10.1. P0 · Recon — tasks and acceptance
@@ -2812,7 +2831,7 @@ Backups are never cut from P1.
 
 | Question | Options | Leaning towards | Decided by |
 |---|---|---|---|
-| Language of model-written modules | TinyGo · Go · Rust · AssemblyScript | Decided (owner, 2026-11-09, [ADR-0063](adr/0063-module-language.md)): Rust by default, TinyGo for existing Go code, standard Go only when TinyGo cannot | — |
+| Language of model-written modules | TinyGo · Go · Rust · AssemblyScript · JavaScript | Decided (owner, 2026-11-09, [ADR-0063](adr/0063-module-language.md)): Rust by default, TinyGo for existing Go code, standard Go only when TinyGo cannot. Since 2026-12-24 ([ADR-0130](adr/0130-simple-modules-in-javascript-on-quickjs-beside-rust.md)): JavaScript for simple modules | — |
 | Tuya access | Cloud · LAN | Cloud: the internet stays up during outages (0.7); LAN later with a home runner | With load shedding, after P1 (ADR-0058) |
 | How the node itself is updated | Deploy on every push · an image per tag · a chat command through the platform's API · the node replaces its binary from a signed release | Decided (owner, 2026-11-13, [ADR-0081](adr/0081-update-the-node-from-signed-releases-at-the-owners-command.md)): the signed binary, at the owner's command `/update`, with a fall back to the previous version (R-UPD-1…7); the image's environment stays a manual rebuild | — |
 | Worker protocol | NATS request/reply · gRPC · HTTP | NATS: one bus for events and tasks | Two-node spike in P2 |

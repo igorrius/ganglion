@@ -1,9 +1,9 @@
 # ADR-0130: Write simple modules in JavaScript on QuickJS, and keep Rust for the rest
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Deciders:** Igor Artasevych
-- **Spec:** [7.5](../spec.md#75-runner-and-wasm-modules) (R-RUN-1, R-RUN-2, R-RUN-5, R-RUN-9, R-RUN-19), [9.4](../spec.md#94-skill-compilation-p3); [design](../design/js-modules-design.md); would supersede the default language of [ADR-0063](0063-module-language.md); [ADR-0005](0005-wasm-on-wazero-for-modules.md), [ADR-0011](0011-module-abi.md), [ADR-0061](0061-local-modules-built-from-source.md), [ADR-0068](0068-vouch-for-module-source-per-file-and-vetted-crates.md)
+- **Spec:** [7.5](../spec.md#75-runner-and-wasm-modules) (R-RUN-1, R-RUN-2, R-RUN-5, R-RUN-9, R-RUN-19), [9.4](../spec.md#94-skill-compilation-p3); [design](../design/js-modules-design.md); supersedes the default language of [ADR-0063](0063-module-language.md); [ADR-0005](0005-wasm-on-wazero-for-modules.md), [ADR-0011](0011-module-abi.md), [ADR-0061](0061-local-modules-built-from-source.md), [ADR-0068](0068-vouch-for-module-source-per-file-and-vetted-crates.md)
 
 ## Context
 
@@ -108,8 +108,6 @@ the way: a module's source and its JavaScript API would not change.
 - A JavaScript module computes more slowly than a Rust one.
 - An edge has to run a core version that knows `language: js`. An older one refuses the manifest,
   because an unknown field is an error, and reports the refusal.
-- The spec changes when this is accepted: R-RUN-4, R-RUN-5, R-RUN-9, R-RUN-19, section 9.4 and the
-  "Language of model-written modules" row of section 11.
 
 ## Revisit when
 

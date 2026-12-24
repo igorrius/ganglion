@@ -1,6 +1,6 @@
 # Simple modules in JavaScript: design
 
-Status: proposed, waiting for the owner's approval. Nothing here is built. The choice of the engine and
+Status: approved by the owner on 2026-12-24. The choice of the engine and
 its comparison are in [ADR-0130](../adr/0130-simple-modules-in-javascript-on-quickjs-beside-rust.md).
 
 Marks: **(owner)** the owner decided it; **(call)** the author's call, open to correction.
@@ -130,7 +130,7 @@ flowchart LR
 4. `reflex-js`, the user guide, the live check.
 
 Step 3 is the first point where the owner can try it. Each step is its own pull request. The issues are
-opened once this design is approved.
+sub-issues of one parent.
 
 ## 7. The library
 
