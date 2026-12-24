@@ -83,30 +83,46 @@ func TestTheTemplatesPassTheirOwnExamples(t *testing.T) {
 	}
 	for _, name := range []string{"reflex-template", "reader-template"} {
 		t.Run(name, func(t *testing.T) {
-			art := buildTemplate(t, name)
-			m, err := runner.ParseManifest(art.Manifest)
-			if err != nil {
-				t.Fatal(err)
-			}
-			data, err := os.ReadFile(filepath.Join(templatesRoot, name, modtrial.FileName))
-			if err != nil {
-				t.Fatal(err)
-			}
-			ex, err := modtrial.Parse(data, m, name)
-			if err != nil {
-				t.Fatal(err)
-			}
-			rep, err := modtrial.Run(t.Context(), art.Code, m, name, ex, modtrial.Options{Start: time.Now()})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !rep.Passed {
-				t.Fatalf("the trial failed: %s", rep.ModelLine())
-			}
-			if len(rep.Examples) != len(ex.Examples) {
-				t.Fatalf("%d of %d examples ran", len(rep.Examples), len(ex.Examples))
-			}
+			passesItsExamples(t, name, buildTemplate(t, name))
 		})
+	}
+}
+
+// The JavaScript reader needs no crates and no sandbox, so its build and its
+// examples run everywhere.
+func TestTheReaderJSTemplatePassesItsOwnExamples(t *testing.T) {
+	const name = "reader-js"
+	art, log, err := builder.NewLocal(nil, builder.DefaultLocalConfig()).Build(t.Context(), builder.Source{Name: name, Dir: filepath.Join(templatesRoot, name)})
+	if err != nil {
+		t.Fatalf("%v\n%s", err, log)
+	}
+	passesItsExamples(t, name, art)
+}
+
+// passesItsExamples runs the examples.yaml of the template on its build.
+func passesItsExamples(t *testing.T, name string, art builder.Artifact) {
+	t.Helper()
+	m, err := runner.ParseManifest(art.Manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(templatesRoot, name, modtrial.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex, err := modtrial.Parse(data, m, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, err := modtrial.Run(t.Context(), art.Code, m, name, ex, modtrial.Options{Start: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.Passed {
+		t.Fatalf("the trial failed: %s", rep.ModelLine())
+	}
+	if len(rep.Examples) != len(ex.Examples) {
+		t.Fatalf("%d of %d examples ran", len(rep.Examples), len(ex.Examples))
 	}
 }
 

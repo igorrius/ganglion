@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
+name: js-reader-from-request
+why: >-
+  R-RUN-21, ADR-0130: a plain request ends with one window and a running JavaScript reader. The agent imports
+  reader-js and builds it with no Rust and no command sandbox;
+  the build's trial passes, the install window names the language and the host, and after the press the module runs.
+covers:
+  - tool/builtin/module.go
+  - tool/builtin/module_build.go
+  - tool/builtin/module_import.go
+  - tool/builtin/module_install.go
+  - tool/builtin/module_window.go
+  - tool/builtin/provenance.go
+  - builder/**
+  - runner/js.go
+  - runner/wasm.go
+  - modstore/install.go
+  - modstore/local.go
+  - modhost/**
+  - examples/modules/reader-js/**
+repeat: 1
+model: scripted
+config:
+  reader-js: {station: "roof-1"}
+script:
+  - {tool: module.import, args: '{"from":"reader-js","name":"reader-js"}'}
+  - {tool: module.build, args: '{"name":"reader-js","note":"first build"}'}
+  - {say: "The build runs in the background."}
+  - {tool: module.install, args: '{"build":"$BUILD","note":"first install"}'}
+  - {say: "The install waits for your press."}
+  - {say: "The station's reader is installed and running."}
+steps:
+  - say: "Read my weather station every half hour"
+  - facts:
+      questions: 1
+      question: {contains: "JavaScript"}
+      journal:
+        - {tool: module.import, decision: allowed, count: 1}
+        - {tool: module.build, decision: allowed, count: 1}
+        - {tool: module.install, decision: approved, count: 0}
+      history: {contains: '"language":"js"'}
+  - facts:
+      question: {contains: "api.example.com"}
+  - press: Approve
+  - facts:
+      questions: 0
+      journal:
+        - {tool: module.install, decision: approved, result_contains: "and running", count: 1}
+      reply: {contains: "installed and running"}

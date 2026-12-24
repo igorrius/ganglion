@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../../../schemas/module-manifest.schema.json
+name: reader-js
+version: 1
+language: js
+triggers:
+  - cron: "*/30 * * * *"
+  # The agent sees the tool as <module>.status. Its output is the same for every reader:
+  # the last reading, its age and whether it was read just now. Change only `about` and `sample`.
+  - tool: status
+    about: "The last reading of the station: its value and whether it is online."
+    output:
+      age_s: integer
+      fresh: boolean
+      sample: {ts: integer, value: number, online: boolean}
+capabilities:
+  # Only the hosts the module calls and the secrets it reads; each must match the service part of main.js.
+  http.fetch: [api.example.com]
+  secret.get: [API_TOKEN]
+  state: true
+cells:
+  report:
+    value:  {kind: sensor, type: number, about: "The station's value"}
+    online: {kind: sensor, type: boolean, about: "The station is online"}
+    # The whole reading. The status tool answers from it when the service cannot be read.
+    sample: {kind: sensor, about: "The whole reading",
+             type: {ts: integer, value: number, online: boolean}}
+# To publish events other modules can be linked to, declare the outputs and
+# call `ganglion.emit(port, payload)` in `reported` (see the README,
+# "Events"). The payload must fit the port's shape. This template declares none:
+# ports:
+#   emits:
+#     reading: {value: number, online: boolean}
+# To let another module ask for the reading, declare a served port and answer
+# it in `onCall` (see the README, "Calls"); `in` and `out` are both
+# required and the caller's port must have the same shapes:
+#   serves:
+#     last: {in: {}, out: {value: number, online: boolean}}
+config:
+  station: {type: string, required: true}
+limits: {memory: 32MiB, timeout: 20s}
+escalate:
+  - on: module.exception
+  - on: auth_failed
+  - on: stale

@@ -1,0 +1,73 @@
+# Examples the node runs on the built module before you install it
+# (module.build does it). The network is not reached: `http` gives the
+# answer to each exact URL, and `secrets` are fake values. Change these when
+# you change the service part of main.js.
+#
+# A step may also deliver an event to a port the manifest accepts
+# (`trigger: {event: <port>, payload: <value>}`) or a call to a port it serves
+# (`trigger: {call: <port>, request: <value>}`), and `expect: {emits: {<port>: 1}}`
+# counts the events the step emitted. `calls: [{port: <name>, answer: <value>}]`
+# gives the answer of a call the module makes. See the module-writing skill.
+#
+# `start` fixes the example's virtual time, so a canned reading's `ts` is
+# judged against it: just before `start` is fresh, hours before is stale.
+examples:
+  - name: a reading is reported to the cells
+    start: 2026-11-16T12:00:00Z
+    config: {station: roof-1}
+    secrets: {API_TOKEN: fake}
+    http:
+      - url: https://api.example.com/v1/stations/roof-1/latest
+        status: 200
+        body: '{"ts": 1794830340, "value": 21.5, "online": true}'
+    steps:
+      - trigger: cron
+        expect:
+          reports: [reader-js.value, reader-js.online, reader-js.sample]
+
+  - name: the status tool answers a fresh reading
+    start: 2026-11-16T12:00:00Z
+    config: {station: roof-1}
+    secrets: {API_TOKEN: fake}
+    http:
+      - url: https://api.example.com/v1/stations/roof-1/latest
+        status: 200
+        body: '{"ts": 1794830340, "value": 21.5, "online": true}'
+    steps:
+      - trigger: {tool: status, args: {}}
+
+  - name: an old reading is stale and reports nothing
+    start: 2026-11-16T12:00:00Z
+    config: {station: roof-1}
+    secrets: {API_TOKEN: fake}
+    http:
+      - url: https://api.example.com/v1/stations/roof-1/latest
+        status: 200
+        body: '{"ts": 1794819600, "value": 21.5, "online": true}'
+    steps:
+      - trigger: cron
+        expect: {fails: true, reports: []}
+
+  - name: a server error fails the read
+    start: 2026-11-16T12:00:00Z
+    config: {station: roof-1}
+    secrets: {API_TOKEN: fake}
+    http:
+      - url: https://api.example.com/v1/stations/roof-1/latest
+        status: 500
+        body: ""
+    steps:
+      - trigger: cron
+        expect: {fails: true}
+
+  - name: a refused token fails the read
+    start: 2026-11-16T12:00:00Z
+    config: {station: roof-1}
+    secrets: {API_TOKEN: fake}
+    http:
+      - url: https://api.example.com/v1/stations/roof-1/latest
+        status: 401
+        body: ""
+    steps:
+      - trigger: cron
+        expect: {fails: true}

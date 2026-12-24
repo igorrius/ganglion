@@ -79,7 +79,7 @@ Each entry reads: what you see, why, and what to do. When in doubt, send `/statu
 
 ## Host commands or module builds are off
 
-**Cause:** The log says `sandbox: commands are off`. The reason is one of: not Linux, running as root, the kernel has no Landlock, or a self-test failed. Module builds also need Landlock ABI 3 (Linux 6.2) and are refused below it.
+**Cause:** The log says `sandbox: commands are off`. The reason is one of: not Linux, running as root, the kernel has no Landlock, or a self-test failed. Building a module written in Rust also needs Landlock ABI 3 (Linux 6.2) and is refused below it.
 **Fix:** Run as an ordinary user on a kernel 6.2 or later. Check with `uname -r`. See [Requirements](getting-started/requirements.md).
 
 ## Docker or `systemctl --user` fails inside a command
@@ -89,7 +89,7 @@ Each entry reads: what you see, why, and what to do. When in doubt, send `/statu
 
 ## A module will not build
 
-**Cause:** Rust or the `wasm32-wasip1` target is missing, a `~/.cargo/config.toml` exists, there is no C linker, or memory is under about 1 GB.
+**Cause:** For a module written in Rust: Rust or the `wasm32-wasip1` target is missing, a `~/.cargo/config.toml` exists, there is no C linker, or memory is under about 1 GB.
 **Fix:** Install the target (`rustup target add wasm32-wasip1`), remove the config file, install `build-essential`, and give the machine more memory.
 
 ## A module turned itself off

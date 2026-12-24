@@ -276,7 +276,7 @@ func TestAKeyInAReplyDoesNotReachTheReport(t *testing.T) {
 }
 
 // The scenarios on a scripted model spend nothing, so they run in every test run.
-// A scenario that builds a module reaches crates.io: it runs only under make
+// A scenario that builds a Rust module reaches crates.io: it runs only under make
 // test-net, which runs nothing else, since the rest ran in the test run. A
 // scripted model answers the same way every time, so each scenario runs once:
 // repeats measure a real model. Each node has its own folder, database and
@@ -292,9 +292,9 @@ func TestShippedScriptedScenariosPass(t *testing.T) {
 	for _, s := range all {
 		switch {
 		case s.Model != ModelScripted:
-		case buildsModules(s) && !net:
+		case buildsRust(s) && !net:
 			t.Logf("%s: not run, a module build reaches crates.io (make test-net runs it)", s.Name)
-		case !buildsModules(s) && net:
+		case !buildsRust(s) && net:
 		case runsCommands(s) && !ready:
 			t.Logf("%s: not run, the command sandbox is not ready on this machine", s.Name)
 		default:
@@ -319,9 +319,12 @@ func TestShippedScriptedScenariosPass(t *testing.T) {
 	}
 }
 
-// buildsModules is whether s calls module.build, which needs Rust and the network.
-func buildsModules(s Scenario) bool {
-	return slices.ContainsFunc(s.Script, func(st ScriptStep) bool { return st.Tool == "module.build" })
+// buildsRust says whether the scenario builds a module from a Rust template: one
+// from a JavaScript template (their names end in -js) fetches nothing.
+func buildsRust(s Scenario) bool {
+	return slices.ContainsFunc(s.Script, func(st ScriptStep) bool {
+		return st.Tool == "module.import" && !strings.Contains(st.Args, `-js"`)
+	})
 }
 
 // A language step counts over the repeats and needs no judge.

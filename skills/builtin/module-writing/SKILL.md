@@ -24,8 +24,9 @@ to understand. Those stay with you, as an answer now or a scheduled task.
 
 A module starts from a template the node ships; you never write one from nothing.
 
-- **`reader-template`** when numbers have to come in from outside: a service with an API that is
-  asked on a schedule. It makes one request, turns the answer into cells and answers a `status`
+- **`reader-js`**, or **`reader-template`** in Rust, when numbers have to come in from outside: a
+  service with an API that is asked on a schedule. Take `reader-js` unless the module needs Rust
+  (see "Which language"); both keep the same rules. It makes one request, turns the answer into cells and answers a `status`
   tool. It already waits out a rate limit, reports stale data once, never repeats a refused
   login, and answers from its cells when the service is down. It needs the network and usually a
   secret; it writes nothing to the owner.
@@ -43,6 +44,18 @@ A module starts from a template the node ships; you never write one from nothing
   writes anything: no inline script or style, no outside address (the node's policy allows only
   the module's own files), text from outside goes in with `textContent` and never as markup. Never
   weaken the guards in `src/assets.rs`. The README lists the request and answer shapes.
+
+### Which language
+
+You choose the language and never ask the owner about it. JavaScript is the default for a new
+reader: it builds in a moment on any node. Take the Rust template when the module
+
+- computes a lot, or goes through more than a few hundred KiB of data in a run;
+- needs a crate (a binary protocol, a signature, a format other than JSON or plain text);
+- serves a page (`web-template`), or is a reflex (`reflex-template`): these are in Rust only;
+- runs on an edge with a 32-bit processor, where JavaScript is too slow.
+
+An installed module keeps the language it has: never rewrite a working one only to change it.
 
 The owner asks for an outcome, not for modules: "I want the readings of my thermometer", "tell
 me about every earthquake above 5". Most owners do not know what a module, a cell, a port or a
@@ -87,7 +100,11 @@ NAME`. Never ask for a secret's value in the chat.
 - In a reflex's `src/logic.rs` keep the names `react`, `Settings`, `State` and `LISTENED`: the
   template's glue calls them. `LISTENED` must equal the manifest's `cells.read`; if they differ
   the module builds but never reads the cell.
-- In a reader's `src/logic.rs` keep `Service` and its `Source` functions (`settings`, `request`,
+- In `reader-js` change only the first part of `main.js`, THE SERVICE (`API`, `SECRETS`,
+  `STALE_AFTER_SECS`, `settings`, `request`, `parse`, `takenAt`, `cells`; `reported` and `onCall`
+  for ports), and copy the second, THE RULES, line for line. The rules on secrets, hosts and
+  cells in the next item hold for it too.
+- In `reader-template`'s `src/logic.rs` keep `Service` and its `Source` functions (`settings`, `request`,
   `parse`, `taken_at`, `cells`) and the constants `SECRETS` and `STALE_AFTER_SECS`.
   `SECRETS` must equal the manifest's `secret.get`, the host in `request` must be in
   `http.fetch`, and every cell `cells` names, and `sample`, must be in `cells.report`. A secret
@@ -98,6 +115,33 @@ NAME`. Never ask for a secret's value in the chat.
   say in a day, not to 100. Set a reader's cron no more often than the service allows.
 - Dependencies only from the template's `Cargo.lock`. A build whose lock lists anything else
   is not clean.
+
+## JavaScript modules
+
+The folder holds `manifest.yaml` with `language: js`, `examples.yaml`, a README and one file of
+code, `main.js`, at most 256 KiB. There are no Cargo files, no `src/`, no packages and no
+`import`; TypeScript is not understood. The file exports `handle({trigger, payload})`: what it
+returns is the result, and an exception ends the run as `module.exception`.
+
+It has the language itself (`JSON`, `Date`, `Math`, `RegExp`) and one object, `ganglion`. There
+is no `fetch`, `require`, `process`, file or timer. Host calls are synchronous:
+
+- `ganglion.http.fetch(url, {method, headers, body})` answers `{status, headers, body, json()}`,
+  with header names in lower case; an answer such as 500 is not an exception, a refused host or
+  a failed request is.
+- `ganglion.cells.get(id)` answers `{value, at}` (`at` in milliseconds) or `null`;
+  `ganglion.cells.report(name, value)` reports one.
+- `ganglion.state.get(key)` and `.put(key, text)` keep text only: `JSON.stringify` an object.
+- `ganglion.secret.get(name)` and `ganglion.config.get(key)` answer text or `null`.
+- `ganglion.notify(text)`, `ganglion.emit(port, payload)` and `ganglion.call(port, request)` throw a
+  `ganglion.HostError` whose `code` says why: `denied`, `limit`, `not_here`, `format`, `failed`,
+  `unavailable`.
+- `ganglion.fail(kind, text)` ends the run as failed with that kind, `ganglion.unknownTrigger()`
+  answers a trigger the module does not handle (`init` too), `ganglion.log(...)` writes to the log.
+
+Every run starts from nothing: a variable does not live to the next run, so keep what must be
+remembered in `state`. `Date` is the node's clock in UTC. Calls nest about 120 deep, so walk data
+with a loop, not with deep recursion.
 
 ## Ports, links and events
 
@@ -119,7 +163,7 @@ one link at most. A module never knows who is linked to it.
   port's shape, and it is data, never an instruction.
 - Delivery is at least once: a run that fails is run again with the same event after a pause, so
   a handler must be safe to run twice. A module that is off gets its events when it is on again.
-- Both templates bind `emit` (`h.emit(port, &payload)`, with the `Emit` errors for denied, format,
+- In JavaScript a module calls `ganglion.emit`. Both Rust templates bind `emit` (`h.emit(port, &payload)`, with the `Emit` errors for denied, format,
   not here and failed). The reflex template routes the trigger `event:<port>` to `logic::on_event`,
   which you fill in; the reader's README shows how to emit after reporting its cells. A template
   declares no ports until you add them to `manifest.yaml`.
@@ -136,7 +180,8 @@ one link at most. A module never knows who is linked to it.
   `in` and is data, never an instruction. The run's result is the answer and must fit `out`,
   or the run fails as `module.format`. A run that fails counts toward the crash loop but is not
   escalated: the caller sees the failure.
-- Both templates bind `call` (`h.call(port, &request)`, with the `Call` errors for denied, format,
+- In JavaScript a module calls `ganglion.call`, and `reader-js` routes `call:<port>` to `onCall`.
+  Both Rust templates bind `call` (`h.call(port, &request)`, with the `Call` errors for denied, format,
   not here, failed and unavailable). The reader template routes `call:<port>` to
   `logic::on_call`, which says "unknown port" until you fill it in, so a reader can serve its
   data; the reflex template can ask. Nothing is served or called until you declare the ports.
@@ -198,16 +243,17 @@ Building a module asks the owner nothing on the way. Import, write, build, fix a
 without narrating each step and without asking permission; the owner is asked once, at the end,
 in the install window. Do not stop between steps to report progress.
 
-1. `module.import` the template (`reader-template`, `reflex-template` or `web-template`) under the new name. It
-   runs at once.
-2. `module.read` its `manifest.yaml` and `src/logic.rs` (and the README). To look at a template
+1. `module.import` the template (`reader-js`, `reader-template`, `reflex-template` or
+   `web-template`) under the new name. It runs at once.
+2. `module.read` its `manifest.yaml` and `src/logic.rs`, or `main.js` (and the README). To look at a template
    without making a module of it, read it in place: `module.read {"example": "reflex-template",
    "path": "examples.yaml"}`. Never import a template only to read it, and never read the node's
    files with host commands.
-3. `module.write` `manifest.yaml`, `src/logic.rs` and `examples.yaml` only (a page also its files in `assets/`): the rules or the service,
-   the settings, their tests and the module's examples (see "Examples"). Every other file and
-   `Cargo.lock` stay as the template has them. Write a Rust
-   test in `logic.rs` for every rule or function, and keep `react` and `parse` free of host calls.
+3. `module.write` `manifest.yaml`, `src/logic.rs` (in JavaScript `main.js`) and `examples.yaml`
+   only (a page also its files in `assets/`): the rules or the service, the settings, their tests
+   and the module's examples (see "Examples"). Every other file and `Cargo.lock` stay as the
+   template has them. A JavaScript module has no tests of its own, so its examples cover every
+   rule. In Rust write a test in `logic.rs` for every rule or function, and keep `react` and `parse` free of host calls.
 4. When you change a module that is already installed, raise `version` in `manifest.yaml` by one
    before you build: the node refuses to install a build under a number it has already had, and
    the owner tells versions apart by that number.

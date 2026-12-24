@@ -39,7 +39,7 @@ func (t *ModuleImport) Spec() tool.Spec {
 			"from names the example: its folder name, or examples/modules/<example> (the node keeps them in " + t.m.Examples + "). " +
 			"Nothing asks the owner; the copy is committed to the workspace's history. A name already in the workspace is refused.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{` +
-			`"from":{"type":"string","description":"the example, such as reader-template or examples/modules/reader-template"},` +
+			`"from":{"type":"string","description":"the example, such as reader-js or examples/modules/reader-js"},` +
 			`"name":{"type":"string","description":"the module's name: lower-case letters, digits, - and _, starting with a letter"}},` +
 			`"required":["from","name"],"additionalProperties":false}`),
 		Class: tool.ClassRead, Policy: tool.PolicyAuto, AdminOnly: true}
