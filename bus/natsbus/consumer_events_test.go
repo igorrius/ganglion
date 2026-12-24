@@ -50,6 +50,21 @@ func runConsumer(t *testing.T, b *Bus, spec bus.ConsumerSpec, h bus.DeliveryHand
 	}
 }
 
+// A stop that comes while the consumer is still being made is a stop, not a
+// failure.
+func TestAConsumerStoppedWhileItIsMadeIsNoError(t *testing.T) {
+	b := openEmbedded(t, t.TempDir())
+	if err := b.Ensure(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := b.RunConsumer(ctx, linkSpec("link_one", "g.ev.core.a.reading"), func(context.Context, bus.Delivery) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func receiveDelivery(t *testing.T, ch <-chan bus.Delivery) bus.Delivery {
 	t.Helper()
 	select {

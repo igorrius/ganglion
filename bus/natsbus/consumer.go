@@ -99,6 +99,9 @@ func (b *Bus) RunConsumer(ctx context.Context, spec bus.ConsumerSpec, h bus.Deli
 
 func (b *Bus) runConsumer(ctx context.Context, spec bus.ConsumerSpec, after func(time.Duration) <-chan time.Time, h bus.DeliveryHandler) error {
 	cons, err := b.createConsumer(ctx, spec)
+	if ctx.Err() != nil {
+		return nil // stopped while the consumer was being made
+	}
 	if err != nil {
 		return err
 	}
