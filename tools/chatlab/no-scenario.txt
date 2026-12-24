@@ -94,6 +94,7 @@ router/router.go
 router/rules/**
 runner/cells.go
 runner/contract.go
+runner/js.go
 runner/kept.go
 runner/call.go
 runner/emit.go
@@ -108,6 +109,7 @@ runner/state_sql.go
 runner/swap.go
 runner/telemetry.go
 runner/tool.go
+runner/wasm.go
 secrets/**
 settings/**
 sqlitedb/**
