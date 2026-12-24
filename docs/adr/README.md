@@ -69,7 +69,7 @@ considered, how they compare, the decision and its consequences. See
 | [0060](0060-models-by-purpose.md) | Choose models by purpose, each with an explicit order and an optional effort | Accepted | 2026-11-10 |
 | [0061](0061-local-modules-built-from-source.md) | Build `local/…` modules from source through a builder, install them on the owner's press, and journal every version (extends 0041) | Accepted | 2026-11-10 |
 | [0062](0062-cells-owned-by-modules.md) | Let modules own the cells they declare, and prefix cell and tool names with the module's name (extends 0014) | Accepted | 2026-11-10 |
-| [0063](0063-module-language.md) | Write modules in Rust by default, TinyGo when Go code already exists, standard Go only when neither fits | Accepted | 2026-11-10 |
+| [0063](0063-module-language.md) | Write modules in Rust by default, TinyGo when Go code already exists, standard Go only when neither fits | Accepted; the default language superseded by 0130 | 2026-11-10 |
 | [0064](0064-builds-write-only-their-temp-folder.md) | Let a module's build write only its own temporary folder, and kill what it leaves running (refines 0039) | Accepted | 2026-11-09 |
 | [0065](0065-cell-triggers-through-the-inbox.md) | Start a module when cells it listens to change, with the event carried by the node's inbox | Accepted; the inbox as the trigger's transport superseded by 0108 from M9 | 2026-11-10 |
 | [0066](0066-notify-capability.md) | Let a module write to the owner's private chat through a `notify` capability with a daily limit | Accepted | 2026-11-10 |
@@ -134,6 +134,7 @@ considered, how they compare, the decision and its consequences. See
 | [0127](0127-the-admin-names-the-sensors-a-group-may-read.md) | The admin names the sensors a group may read, and one read-only tool answers them there | Accepted | 2026-12-23 |
 | [0128](0128-an-admins-own-question-in-a-group-reads-the-sensors-it-asks-about.md) | An admin's own question in a group reads the sensors it asks about | Accepted | 2026-12-23 |
 | [0129](0129-the-admin-opens-a-remote-servers-reading-tools-to-a-group.md) | The admin opens a remote server's reading tools to a group, tool by tool | Accepted | 2026-12-23 |
+| [0130](0130-simple-modules-in-javascript-on-quickjs-beside-rust.md) | Write simple modules in JavaScript on QuickJS, and keep Rust for the rest | Accepted | 2026-12-24 |
 
 Open questions that will become ADRs are listed in
 [spec section 11](../spec.md#11-open-decisions).
