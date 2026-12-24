@@ -32,7 +32,7 @@ func TestABuildThatBreaksALinkIsRefused(t *testing.T) {
 	if p.Refusal != "the build breaks a link" || !strings.Contains(p.RefusalDetail, "a.x → b.y") || !strings.Contains(p.RefusalDetail, "shapes differ") {
 		t.Fatalf("plan refusal %q detail %q", p.Refusal, p.RefusalDetail)
 	}
-	o, err := s.InstallLocal(context.Background(), v2, modstore.Digest(v2.Wasm, v2.Manifest))
+	o, err := s.InstallLocal(context.Background(), v2, modstore.Digest(v2.Code, v2.Manifest))
 	if err != nil || o.Result != modstore.ResultRefused || !strings.Contains(o.Reason, "a.x → b.y") {
 		t.Fatalf("install %+v, %v", o, err)
 	}

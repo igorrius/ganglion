@@ -62,7 +62,7 @@ func (*ModuleWrite) Spec() tool.Spec {
 			"module.build builds the folder.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{` +
 			`"name":{"type":"string","description":"the module's name: lower-case letters, digits, - and _, starting with a letter"},` +
-			`"path":{"type":"string","description":"the file's path in the module's folder, such as src/lib.rs, Cargo.toml or manifest.yaml"},` +
+			`"path":{"type":"string","description":"the file's path in the module's folder, such as manifest.yaml, src/lib.rs or main.js"},` +
 			`"content":{"type":"string","description":"the whole new text of the file"}},` +
 			`"required":["name","path","content"],"additionalProperties":false}`),
 		Class: tool.ClassRead, Policy: tool.PolicyAuto, AdminOnly: true}

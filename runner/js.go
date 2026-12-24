@@ -74,6 +74,16 @@ func newJSEngine(ctx context.Context, m *Module, source []byte) (*jsEngine, erro
 	return e, nil
 }
 
+// CheckJS checks that source is one JavaScript module that parses, without
+// running it. The error is the parser's, with the place in main.js.
+func CheckJS(ctx context.Context, name string, source []byte) error {
+	ctx, cancel := context.WithTimeout(ctx, DefaultTimeout)
+	defer cancel()
+	m := &Module{manifest: Manifest{Name: name, Limits: Limits{Memory: DefaultMemory, Timeout: DefaultTimeout}}}
+	_, err := newJSEngine(ctx, m, source)
+	return err
+}
+
 // close implements engine: every instance is gone with its call.
 func (e *jsEngine) close(context.Context) error { return nil }
 

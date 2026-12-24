@@ -59,7 +59,7 @@ func withKey(manifest string) string {
 }
 
 func build(name string, wasm []byte, manifest string) modstore.Build {
-	return modstore.Build{Module: name, Wasm: wasm, Manifest: []byte(manifest), Language: "rust", By: "telegram:1", Note: "first", Commit: "abc123"}
+	return modstore.Build{Module: name, Code: wasm, Manifest: []byte(manifest), Language: "rust", By: "telegram:1", Note: "first", Commit: "abc123"}
 }
 
 func plan(t *testing.T, s *modstore.Store, b modstore.Build, owners modstore.CellOwners) modstore.Plan {
@@ -88,7 +88,7 @@ func TestPlanOfAFirstInstallListsTheRights(t *testing.T) {
 	s := newEnv(t).open(t)
 	b := build("local/x", variant("a"), withKey(localManifest))
 	p := plan(t, s, b, noOwners)
-	if p.Refusal != "" || p.SHA256 != modstore.Digest(b.Wasm, b.Manifest) || p.Version != 1 || p.Size != len(b.Wasm) {
+	if p.Refusal != "" || p.SHA256 != modstore.Digest(b.Code, b.Manifest) || p.Version != 1 || p.Size != len(b.Code) {
 		t.Fatalf("plan %+v", p)
 	}
 	r := p.Rights
@@ -274,7 +274,7 @@ func TestInstallOnlyThePlannedSha(t *testing.T) {
 	if o.Result != modstore.ResultInstalled || o.Module != "local/x" || o.To != "1" {
 		t.Fatalf("outcome %+v", o)
 	}
-	if st, err := os.Stat(filepath.Join(e.dir, "local", "x", modstore.Digest(b.Wasm, b.Manifest)+".wasm")); err != nil || st.Mode().Perm() != 0o600 {
+	if st, err := os.Stat(filepath.Join(e.dir, "local", "x", modstore.Digest(b.Code, b.Manifest)+".wasm")); err != nil || st.Mode().Perm() != 0o600 {
 		t.Fatalf("stored file %v, %v", st, err)
 	}
 	if o := install(t, s, b); o.Result != modstore.ResultUpToDate {
@@ -304,7 +304,7 @@ func TestInstallRefusesAManifestThePlanDidNotShow(t *testing.T) {
 func TestInstallRefusesWhatThePlanWouldRefuse(t *testing.T) {
 	s := newEnv(t).open(t)
 	b := build("local/cells", variant("a"), withKey(localManifest))
-	o, err := s.InstallLocal(context.Background(), b, modstore.Digest(b.Wasm, b.Manifest))
+	o, err := s.InstallLocal(context.Background(), b, modstore.Digest(b.Code, b.Manifest))
 	if err != nil || o.Result != modstore.ResultRefused || !strings.Contains(o.Reason, "reserved") {
 		t.Fatalf("outcome %+v, %v", o, err)
 	}
@@ -320,7 +320,7 @@ func TestVersionsRotateAndRetiredFilesGo(t *testing.T) {
 	for i, tag := range []string{"a", "b", "c"} {
 		b := build("local/x", variant(tag), strings.Replace(withKey(localManifest), "version: 1", "version: "+string(rune('1'+i)), 1))
 		install(t, s, b)
-		shas = append(shas, modstore.Digest(b.Wasm, b.Manifest))
+		shas = append(shas, modstore.Digest(b.Code, b.Manifest))
 	}
 	states := map[string]modstore.State{}
 	for _, v := range mustList(t, s) {
@@ -346,7 +346,7 @@ func TestActiveLocal(t *testing.T) {
 	if err != nil || len(as) != 2 {
 		t.Fatalf("active %+v, %v", as, err)
 	}
-	if as[0].Module != "local/x" || as[0].SHA256 != modstore.Digest(b1.Wasm, b1.Manifest) || string(as[0].Wasm) != string(b1.Wasm) || string(as[0].Manifest) != string(b1.Manifest) {
+	if as[0].Module != "local/x" || as[0].SHA256 != modstore.Digest(b1.Code, b1.Manifest) || string(as[0].Code) != string(b1.Code) || string(as[0].Manifest) != string(b1.Manifest) {
 		t.Fatalf("active[0] %+v", as[0])
 	}
 }
@@ -356,7 +356,7 @@ func TestActiveLocalSkipsAndMarksAVersionWhoseFilesChanged(t *testing.T) {
 	s := e.open(t)
 	b := build("local/x", variant("a"), withKey(localManifest))
 	install(t, s, b)
-	if err := os.WriteFile(filepath.Join(e.dir, "local", "x", modstore.Digest(b.Wasm, b.Manifest)+".wasm"), []byte("tampered"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(e.dir, "local", "x", modstore.Digest(b.Code, b.Manifest)+".wasm"), []byte("tampered"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	as, err := s.ActiveLocal(context.Background())
@@ -379,11 +379,11 @@ func TestJournalListsEveryVersionWithItsCounters(t *testing.T) {
 		install(t, s, b)
 	}
 	for range 3 {
-		s.Count(ctx, "local/x", modstore.Digest(b3.Wasm, b3.Manifest), modstore.CallResult{})
+		s.Count(ctx, "local/x", modstore.Digest(b3.Code, b3.Manifest), modstore.CallResult{})
 	}
-	s.Count(ctx, "local/x", modstore.Digest(b3.Wasm, b3.Manifest), modstore.CallResult{Failed: true, Kind: "module.format"})
-	s.Count(ctx, "local/x", modstore.Digest(b3.Wasm, b3.Manifest), modstore.CallResult{Failed: true, Exception: true, Kind: "module.trap"})
-	s.Count(ctx, "local/x", modstore.Digest(b1.Wasm, b1.Manifest), modstore.CallResult{})
+	s.Count(ctx, "local/x", modstore.Digest(b3.Code, b3.Manifest), modstore.CallResult{Failed: true, Kind: "module.format"})
+	s.Count(ctx, "local/x", modstore.Digest(b3.Code, b3.Manifest), modstore.CallResult{Failed: true, Exception: true, Kind: "module.trap"})
+	s.Count(ctx, "local/x", modstore.Digest(b1.Code, b1.Manifest), modstore.CallResult{})
 
 	es, err := s.Journal(ctx, "local/x")
 	if err != nil || len(es) != 3 {
@@ -393,7 +393,7 @@ func TestJournalListsEveryVersionWithItsCounters(t *testing.T) {
 		t.Fatalf("order %+v", es)
 	}
 	e := es[0]
-	if e.SHA256 != modstore.Digest(b3.Wasm, b3.Manifest) || e.State != "active" || e.Note != "the third" || e.By != "telegram:1" || e.Commit != "abc123" ||
+	if e.SHA256 != modstore.Digest(b3.Code, b3.Manifest) || e.State != "active" || e.Note != "the third" || e.By != "telegram:1" || e.Commit != "abc123" ||
 		e.Runs != 5 || e.Failures != 2 || e.Exceptions != 1 || e.LastFailureKind != "module.trap" || !e.LastFailure.Equal(t0) || !e.Installed.Equal(t0) {
 		t.Fatalf("newest %+v", e)
 	}
@@ -421,10 +421,10 @@ func TestRollbackOfALocalModule(t *testing.T) {
 		t.Fatalf("rollback %+v, %v", o, err)
 	}
 	as, err := s.ActiveLocal(ctx)
-	if err != nil || len(as) != 1 || as[0].SHA256 != modstore.Digest(b1.Wasm, b1.Manifest) {
+	if err != nil || len(as) != 1 || as[0].SHA256 != modstore.Digest(b1.Code, b1.Manifest) {
 		t.Fatalf("active %+v, %v", as, err)
 	}
-	if _, err := os.Stat(filepath.Join(e.dir, "local", "x", modstore.Digest(b2.Wasm, b2.Manifest)+".wasm")); err == nil {
+	if _, err := os.Stat(filepath.Join(e.dir, "local", "x", modstore.Digest(b2.Code, b2.Manifest)+".wasm")); err == nil {
 		t.Fatal("the replaced version's file stayed")
 	}
 	if o, err := s.Rollback(ctx, "local/x"); err != nil || o.Result != modstore.ResultNothingToRollBack {
@@ -465,7 +465,7 @@ func TestRollbackWorksWhenTheActiveVersionWasMarkedFailed(t *testing.T) {
 	b2 := build("local/x", variant("b"), strings.Replace(withKey(localManifest), "version: 1", "version: 2", 1))
 	install(t, s, b1)
 	install(t, s, b2)
-	if err := os.WriteFile(filepath.Join(e.dir, "local", "x", modstore.Digest(b2.Wasm, b2.Manifest)+".wasm"), []byte("tampered"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(e.dir, "local", "x", modstore.Digest(b2.Code, b2.Manifest)+".wasm"), []byte("tampered"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if as, err := s.ActiveLocal(ctx); err != nil || len(as) != 0 {
@@ -475,7 +475,7 @@ func TestRollbackWorksWhenTheActiveVersionWasMarkedFailed(t *testing.T) {
 	if err != nil || o.Result != modstore.ResultRolledBack || o.From != "2" || o.To != "1" {
 		t.Fatalf("rollback %+v, %v", o, err)
 	}
-	if as, err := s.ActiveLocal(ctx); err != nil || len(as) != 1 || as[0].SHA256 != modstore.Digest(b1.Wasm, b1.Manifest) {
+	if as, err := s.ActiveLocal(ctx); err != nil || len(as) != 1 || as[0].SHA256 != modstore.Digest(b1.Code, b1.Manifest) {
 		t.Fatalf("active %+v, %v", as, err)
 	}
 }
@@ -501,7 +501,7 @@ func TestRemoveLocalRetiresEveryVersionAndKeepsTheJournal(t *testing.T) {
 		t.Fatalf("journal %+v, %v", es, err)
 	}
 	for _, b := range []modstore.Build{b1, b2} {
-		if _, err := os.Stat(filepath.Join(e.dir, "local", "x", modstore.Digest(b.Wasm, b.Manifest)+".wasm")); err == nil {
+		if _, err := os.Stat(filepath.Join(e.dir, "local", "x", modstore.Digest(b.Code, b.Manifest)+".wasm")); err == nil {
 			t.Fatal("a removed version's file stayed")
 		}
 	}
@@ -610,7 +610,7 @@ func TestPlanAndInstallRefuseATriggerLoop(t *testing.T) {
 	if p.Refusal != "the triggers would form a loop" || p.RefusalDetail != "a → b → a" {
 		t.Fatalf("plan refusal %q detail %q", p.Refusal, p.RefusalDetail)
 	}
-	o, err := s.InstallLocal(context.Background(), a, modstore.Digest(a.Wasm, a.Manifest))
+	o, err := s.InstallLocal(context.Background(), a, modstore.Digest(a.Code, a.Manifest))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -663,7 +663,7 @@ func TestANewBuildNeedsAVersionAboveTheOnesTheNodeHad(t *testing.T) {
 	if p := plan(t, s, same, noOwners); p.Refusal != want {
 		t.Fatalf("the plan of a second version 1: %q", p.Refusal)
 	}
-	o, err := s.InstallLocal(ctx, same, modstore.Digest(same.Wasm, same.Manifest))
+	o, err := s.InstallLocal(ctx, same, modstore.Digest(same.Code, same.Manifest))
 	if err != nil || o.Result != modstore.ResultRefused || o.Reason != want {
 		t.Fatalf("the install of a second version 1: %+v, %v", o, err)
 	}

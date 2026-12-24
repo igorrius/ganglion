@@ -66,7 +66,7 @@ func (n *secretNode) install(t *testing.T, wasm []byte) {
 	st := do.MustInvoke[*modstore.Store](n.i)
 	for _, name := range []string{"probe", "other"} {
 		manifest := []byte(strings.Replace(tokenManifest, "name: probe", "name: "+name, 1))
-		build := modstore.Build{Module: "local/" + name, Wasm: wasm, Manifest: manifest, Language: "go", By: "telegram:user:42"}
+		build := modstore.Build{Module: "local/" + name, Code: wasm, Manifest: manifest, Language: "go", By: "telegram:user:42"}
 		if o, err := st.InstallLocal(ctx, build, modstore.Digest(wasm, manifest)); err != nil || o.Result != modstore.ResultInstalled {
 			t.Fatalf("install %s: %+v, %v", name, o, err)
 		}

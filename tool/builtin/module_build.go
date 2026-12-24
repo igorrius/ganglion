@@ -183,10 +183,10 @@ func (t *ModuleBuild) build(ctx context.Context, a buildArgs, progress builder.P
 	if err != nil {
 		return ended(jobs.StateFailed)(failed(err, log, own))
 	}
-	if art.SHA256 != modstore.Digest(art.Wasm, art.Manifest) {
+	if art.SHA256 != modstore.Digest(art.Code, art.Manifest) {
 		return buildEnd{}, fmt.Errorf("%s: the builder named the build wrongly", ModuleBuildTool)
 	}
-	b := modstore.Build{Module: modstore.LocalPrefix + a.Name, Wasm: art.Wasm, Manifest: art.Manifest, Language: string(art.Language),
+	b := modstore.Build{Module: modstore.LocalPrefix + a.Name, Code: art.Code, Manifest: art.Manifest, Language: string(art.Language),
 		Note: oneLine(a.Note), Commit: t.commit(ctx, a.Name)}
 	if err := t.m.saveBuild(art, buildRecord{Module: b.Module, Language: b.Language, Commit: b.Commit, Note: b.Note, Examples: ex.found}); err != nil {
 		return buildEnd{}, fmt.Errorf("%s: keep the build: %w", ModuleBuildTool, err)
@@ -218,7 +218,7 @@ func (t *ModuleBuild) tried(ctx context.Context, b modstore.Build, p modstore.Pl
 	}
 	// Until the real report is kept, the build has one that is not passed: a
 	// trial that never ends (a crash, a failed save) leaves the build refused.
-	sha := modstore.Digest(b.Wasm, b.Manifest)
+	sha := modstore.Digest(b.Code, b.Manifest)
 	if err := t.m.saveTrial(sha, modtrial.Report{Error: trialUnfinished}); err != nil {
 		return p, "", err
 	}
@@ -302,7 +302,7 @@ func (t *ModuleBuild) trial(ctx context.Context, b modstore.Build, ex examplesFi
 			r = modtrial.Report{Error: trialCannotRun}
 		}
 	}
-	return r, t.m.saveTrial(modstore.Digest(b.Wasm, b.Manifest), r)
+	return r, t.m.saveTrial(modstore.Digest(b.Code, b.Manifest), r)
 }
 
 // ended turns an answer into a build's end as s.
@@ -317,10 +317,10 @@ func ended(s jobs.State) func(tool.Result, error) (buildEnd, error) {
 
 // failed answers a build that failed. Of the node's own source (own) it
 // keeps only rustc's diagnostics about the module's own files and is not
-// outside content; otherwise the log's end is outside content (R-RUN-17).
+// outside content (a JavaScript build's error quotes nothing but main.js); otherwise the log's end is outside content (R-RUN-17).
 func failed(err error, log builder.Log, own bool) (tool.Result, error) {
 	tail := string(log)
-	if own {
+	if own && tail != "" { // a JavaScript build has no log: its error says it all
 		tail = builder.OwnDiagnostics(log)
 	}
 	out, jerr := json.Marshal(failedAnswer{Error: "the build failed", Detail: redact.String(err.Error()), LogTail: redact.String(tail)})

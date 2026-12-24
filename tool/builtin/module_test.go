@@ -95,7 +95,7 @@ func artifact(manifest string, size int, tag byte) builder.Artifact {
 	wasm := make([]byte, size)
 	copy(wasm, "\x00asm\x01\x00\x00\x00")
 	wasm[size-1] = tag
-	return builder.Artifact{Wasm: wasm, Manifest: []byte(manifest), Language: builder.Rust, SHA256: modstore.Digest(wasm, []byte(manifest))}
+	return builder.Artifact{Code: wasm, Manifest: []byte(manifest), Language: builder.Rust, SHA256: modstore.Digest(wasm, []byte(manifest))}
 }
 
 // mapSecrets holds every secret the tests name, all with secretValue.
@@ -416,7 +416,7 @@ func TestModuleBuildRefusesASymlinkedModulesFolder(t *testing.T) {
 // it, the cells in the plan's order, the tool's description, and every name
 // Markdown could format (an "_", any cron line) in a code span.
 func goldenWindow(sha string) string {
-	return "Install local/demo-reader (version 3, 161 KB, " + sha[:6] + "…)?\n" +
+	return "Install local/demo-reader (version 3, Rust, 161 KB, " + sha[:6] + "…)?\n" +
 		"• Network: api.example.com\n" +
 		"• Secrets it reads: `DEMO_APP_ID`, `DEMO_APP_SECRET`, `DEMO_EMAIL`, `DEMO_PASSWORD`\n" +
 		"• Creates cells: demo-reader.grid, demo-reader.sample, demo-reader.soc\n" +
@@ -697,7 +697,7 @@ func TestModuleInstallRefusesFilesThatAreNotTheirDigest(t *testing.T) {
 	art := artifact(demoManifest, 1024, 1)
 	e.build(t, art)
 	other := artifact(demoManifest, 1024, 7)
-	if err := os.WriteFile(filepath.Join(e.m.Builds, art.SHA256+".wasm"), other.Wasm, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(e.m.Builds, art.SHA256+".wasm"), other.Code, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	_, err := e.tool(builtin.ModuleInstallTool).(tool.Questioner).Question(context.Background(), installCall(art.SHA256))

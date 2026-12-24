@@ -49,7 +49,7 @@ func (h *Host) Trial(ctx context.Context, b modstore.Build, examples []byte, cfg
 	if len(m.Listens()) > 0 && len(m.Capabilities.HTTPFetch) == 0 {
 		o.Current, o.NowConfig = h.currentCells(ctx, m), configValues(m, cfg)
 	}
-	rep, err := modtrial.Run(ctx, b.Wasm, m, short, ex, o)
+	rep, err := modtrial.Run(ctx, b.Code, m, short, ex, o)
 	if err != nil {
 		h.d.Log.Warn("modhost: a build does not load for its trial", "module", b.Module, "err", g.logged(err.Error()))
 		return modtrial.Report{}, fmt.Errorf("%w: it does not load on this node", ErrCheckFailed)

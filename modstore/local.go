@@ -36,12 +36,12 @@ var Reserved = []string{"html2md", "cells", "module", "modules", "memory", "host
 var ErrBuildMismatch = errors.New("modstore: this is not the build the install window showed (its digest differs)")
 
 // Digest is the identity of a build: sha256 over the 32-byte sha256 of the
-// .wasm followed by the 32-byte sha256 of the manifest, as lower-case hex.
+// code (the .wasm or the .js) followed by the 32-byte sha256 of the manifest, as lower-case hex.
 // It covers both files, so the rights the window shows (read from the
 // manifest) and the code that runs cannot differ, and two builds with the
-// same wasm and different manifests never share a name on disk.
-func Digest(wasm, manifest []byte) string {
-	w, m := sha256.Sum256(wasm), sha256.Sum256(manifest)
+// same code and different manifests never share a name on disk.
+func Digest(code, manifest []byte) string {
+	w, m := sha256.Sum256(code), sha256.Sum256(manifest)
 	d := sha256.Sum256(append(w[:], m[:]...))
 	return hex.EncodeToString(d[:])
 }
@@ -54,7 +54,7 @@ var wasmMagic = []byte("\x00asm")
 // Build is what the builder made of a module's source.
 type Build struct {
 	Module   string // "local/demo-reader"
-	Wasm     []byte
+	Code     []byte // the .wasm, or a JavaScript module's source
 	Manifest []byte
 	Language string
 	By       string // principal who asked
@@ -96,7 +96,7 @@ type CellOwners func(ctx context.Context, id string) (owner string, exists bool,
 // Active is an installed local module's active version.
 type Active struct {
 	Module, SHA256 string
-	Wasm, Manifest []byte
+	Code, Manifest []byte
 }
 
 // IsLocal reports whether name is the name of a local module.
@@ -133,7 +133,12 @@ func checkBuild(b Build) (runner.Manifest, string, string) {
 	if why := CheckShortName(short); why != "" {
 		return runner.Manifest{}, why, ""
 	}
-	if !bytes.HasPrefix(b.Wasm, wasmMagic) {
+	switch isWasm := bytes.HasPrefix(b.Code, wasmMagic); {
+	case runner.LanguageOf(b.Manifest) == runner.LanguageJS:
+		if isWasm || len(b.Code) == 0 {
+			return runner.Manifest{}, "the manifest says JavaScript and the build is not", ""
+		}
+	case !isWasm:
 		return runner.Manifest{}, "the build is not a WebAssembly module", ""
 	}
 	m, err := runner.ParseManifest(b.Manifest)
@@ -211,7 +216,7 @@ func NodeSecret(own []string, name string) bool {
 // no cell belongs to another owner. A refusal is in Plan.Refusal and names
 // the cause, never a value; an error is the store's own.
 func (s *Store) PlanLocal(ctx context.Context, b Build, secrets Secrets, config map[string]any, owners CellOwners) (Plan, error) {
-	p := Plan{SHA256: Digest(b.Wasm, b.Manifest), Size: len(b.Wasm)}
+	p := Plan{SHA256: Digest(b.Code, b.Manifest), Size: len(b.Code)}
 	m, why, detail := checkBuild(b)
 	if why != "" {
 		p.Refusal, p.RefusalDetail = why, detail
@@ -455,7 +460,7 @@ func (s *Store) InstallDelivered(ctx context.Context, b Build, sha string) (Outc
 // installBuild is InstallLocal; ours says whether the links and the version are
 // the node's own to check.
 func (s *Store) installBuild(ctx context.Context, b Build, sha string, ours bool) (Outcome, error) {
-	if Digest(b.Wasm, b.Manifest) != sha {
+	if Digest(b.Code, b.Manifest) != sha {
 		return Outcome{}, ErrBuildMismatch
 	}
 	m, why, _ := checkBuild(b)
@@ -481,7 +486,7 @@ func (s *Store) installBuild(ctx context.Context, b Build, sha string, ours bool
 			return Outcome{Module: b.Module, From: from, To: from, Result: ResultUpToDate, Reason: "this build is already active"}, nil
 		}
 	}
-	if err := writeFiles(filepath.Join(s.dir, b.Module), sha, b.Wasm, b.Manifest); err != nil {
+	if err := writeFiles(filepath.Join(s.dir, b.Module), sha, b.Code, b.Manifest); err != nil {
 		return Outcome{}, err
 	}
 	var retired []string
@@ -512,18 +517,18 @@ func (s *Store) installBuild(ctx context.Context, b Build, sha string, ours bool
 
 // readLocal reads a stored local version and checks both files against
 // their sums.
-func (s *Store) readLocal(v Version) (wasm, manifest []byte, err error) {
+func (s *Store) readLocal(v Version) (code, manifest []byte, err error) {
 	base := filepath.Join(s.dir, v.Module, v.SHA256)
-	if wasm, err = os.ReadFile(base + ".wasm"); err != nil {
+	if manifest, err = os.ReadFile(base + manifestExt); err != nil {
 		return nil, nil, fmt.Errorf("modstore: the stored files cannot be read: %w", err)
 	}
-	if manifest, err = os.ReadFile(base + ".yaml"); err != nil {
+	if code, err = os.ReadFile(base + runner.LanguageOf(manifest).FileExt()); err != nil {
 		return nil, nil, fmt.Errorf("modstore: the stored files cannot be read: %w", err)
 	}
-	if Digest(wasm, manifest) != v.SHA256 || sum(manifest) != v.manifestSHA256 {
+	if Digest(code, manifest) != v.SHA256 || sum(manifest) != v.manifestSHA256 {
 		return nil, nil, errors.New("modstore: the stored files do not match their digest")
 	}
-	return wasm, manifest, nil
+	return code, manifest, nil
 }
 
 // ActiveLocal is every local module's active version with its files. A
@@ -541,7 +546,7 @@ func (s *Store) ActiveLocal(ctx context.Context) ([]Active, error) {
 	}
 	var out []Active
 	for _, v := range vs {
-		wasm, manifest, err := s.readLocal(v)
+		code, manifest, err := s.readLocal(v)
 		if err != nil {
 			s.log.Warn("modstore: the stored version fails its check; it does not run", "module", v.Module, "version", v.Version, "err", err)
 			if err := s.setState(ctx, v.Module, v.SHA256, StateFailed, "at start: the stored files fail their sums"); err != nil {
@@ -549,7 +554,7 @@ func (s *Store) ActiveLocal(ctx context.Context) ([]Active, error) {
 			}
 			continue
 		}
-		out = append(out, Active{Module: v.Module, SHA256: v.SHA256, Wasm: wasm, Manifest: manifest})
+		out = append(out, Active{Module: v.Module, SHA256: v.SHA256, Code: code, Manifest: manifest})
 	}
 	return out, nil
 }

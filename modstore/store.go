@@ -281,7 +281,9 @@ func (s *Store) sweep(ctx context.Context, module string) error {
 			return err
 		}
 		for _, v := range vs {
-			keep[v.SHA256+".wasm"], keep[v.SHA256+".yaml"] = true, true
+			for _, ext := range versionExts {
+				keep[v.SHA256+ext] = true
+			}
 		}
 	}
 	dir := filepath.Join(s.dir, module)

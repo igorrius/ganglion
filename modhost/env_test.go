@@ -528,7 +528,7 @@ func active(t *testing.T, name, manifest string) modstore.Active {
 	t.Helper()
 	m := strings.Replace(manifest, "name: probe", "name: "+strings.TrimPrefix(name, "local/"), 1)
 	wasm := probe(t)
-	return modstore.Active{Module: name, SHA256: modstore.Digest(wasm, []byte(m)), Wasm: wasm, Manifest: []byte(m)}
+	return modstore.Active{Module: name, SHA256: modstore.Digest(wasm, []byte(m)), Code: wasm, Manifest: []byte(m)}
 }
 
 func newEnv(t *testing.T, actives ...modstore.Active) *env {

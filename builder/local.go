@@ -86,12 +86,14 @@ func NewLocal(start Starter, cfg LocalConfig) *Local {
 	return &Local{start: start, cfg: cfg, parents: safeParents, now: time.Now}
 }
 
-// Can runs cargo and rustc once and reports Rust when both answer and the
-// wasm32-wasip1 target is installed. A node with no cargo, or no target,
-// reports no Rust and no error; a toolchain that cannot run is an error.
+// Can always reports JavaScript. It runs cargo and rustc once and reports
+// Rust when both answer and the wasm32-wasip1 target is installed. A node
+// with no cargo, or no target, reports no Rust and no error; a toolchain that
+// cannot run is an error.
 func (l *Local) Can(ctx context.Context) (Abilities, error) {
+	can := Abilities{JS: jsEngine}
 	if l.cfg.Cargo == "" || l.cfg.Toolchain == "" {
-		return Abilities{}, nil
+		return can, nil
 	}
 	temp, err := l.makeTemp()
 	if err != nil {
@@ -110,9 +112,10 @@ func (l *Local) Can(ctx context.Context) (Abilities, error) {
 	}
 	sysroot := strings.TrimSpace(string(root))
 	if _, err := os.Stat(filepath.Join(sysroot, "lib", "rustlib", rustTarget)); err != nil {
-		return Abilities{}, nil
+		return can, nil
 	}
-	return Abilities{Rust: firstLine(string(version))}, nil
+	can[Rust] = firstLine(string(version))
+	return can, nil
 }
 
 func firstLine(s string) string {
@@ -122,9 +125,15 @@ func firstLine(s string) string {
 
 // Build copies the source to a temporary folder, builds it there in the
 // sandbox and reads the wasm and the manifest. The folder is removed before
-// Build returns, and the kernel is told to drop the toolchain's cached pages. Only Rust is built; a source in another language is
-// ErrNoBuilder.
+// Build returns, and the kernel is told to drop the toolchain's cached pages.
+// A folder whose manifest says "language: js" is JavaScript, whatever else is
+// in it, and needs none of that (buildJS). A source in a language other than
+// these two is ErrNoBuilder.
 func (l *Local) Build(ctx context.Context, src Source) (Artifact, Log, error) {
+	if manifest, err := readRegular(filepath.Join(src.Dir, manifestFile), l.cfg.MaxCopy); err == nil && IsJS(manifest) {
+		art, err := l.buildJS(ctx, src, manifest)
+		return art, "", err
+	}
 	lang, err := detect(src.Dir)
 	if err != nil {
 		return Artifact{}, "", err
@@ -155,7 +164,7 @@ func (l *Local) Build(ctx context.Context, src Source) (Artifact, Log, error) {
 	if err != nil {
 		return Artifact{}, log, fmt.Errorf("builder: %s: %w", src.Name, err)
 	}
-	return Artifact{Wasm: wasm, Manifest: manifest, Language: Rust, SHA256: digest(wasm, manifest)}, log, nil
+	return Artifact{Code: wasm, Manifest: manifest, Language: Rust, SHA256: digest(wasm, manifest)}, log, nil
 }
 
 // toolchainDir is the folder of the toolchain every build is pinned to, the
@@ -167,8 +176,8 @@ func (l *Local) toolchainDir() string {
 // digest is modstore.Digest. The builder does not import modstore (it would
 // tie the build to the store's whole dependency tree); a test holds the two
 // together.
-func digest(wasm, manifest []byte) string {
-	w, m := sha256.Sum256(wasm), sha256.Sum256(manifest)
+func digest(code, manifest []byte) string {
+	w, m := sha256.Sum256(code), sha256.Sum256(manifest)
 	d := sha256.Sum256(append(w[:], m[:]...))
 	return hex.EncodeToString(d[:])
 }
@@ -367,7 +376,11 @@ func detect(dir string) (Language, error) {
 			return f.lang, nil
 		}
 	}
-	return "", fmt.Errorf("builder: %s has no Cargo.toml or go.mod: the language is unknown", filepath.Base(dir))
+	if _, err := os.Stat(filepath.Join(dir, jsFile)); err == nil {
+		return "", fmt.Errorf("builder: %s has a %s, but its %s does not say \"language: js\"", filepath.Base(dir), jsFile, manifestFile)
+	}
+	return "", fmt.Errorf("builder: %s has no Cargo.toml or go.mod, and its %s does not say \"language: js\": the language is unknown",
+		filepath.Base(dir), manifestFile)
 }
 
 // readWasm reads the one .wasm file a release build left in its target

@@ -58,7 +58,7 @@ func testActive() modstore.Active {
 	return modstore.Active{
 		Module:   "local/demo-reader",
 		SHA256:   testDigest,
-		Wasm:     []byte("wasm"),
+		Code:     []byte("wasm"),
 		Manifest: []byte("name: demo-reader\nversion: 7\n"),
 	}
 }

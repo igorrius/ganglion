@@ -160,13 +160,20 @@ func checkManifest(b Builtin, src []byte) error {
 	return nil
 }
 
+// manifestExt is the extension of a stored version's manifest.
+const manifestExt = ".yaml"
+
+// versionExts are the extensions a stored version's files may have: its code,
+// by its language, and its manifest.
+var versionExts = []string{runner.LanguageWasm.FileExt(), runner.LanguageJS.FileExt(), manifestExt}
+
 // writeFiles stores a version: each file written to a temporary name and
 // renamed, so a crash never leaves half a module under its sum.
-func writeFiles(dir, sha string, wasm, manifest []byte) error {
+func writeFiles(dir, sha string, code, manifest []byte) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("modstore: %w", err)
 	}
-	for ext, data := range map[string][]byte{".wasm": wasm, ".yaml": manifest} {
+	for ext, data := range map[string][]byte{runner.LanguageOf(manifest).FileExt(): code, manifestExt: manifest} {
 		final := filepath.Join(dir, sha+ext)
 		tmp := final + ".tmp"
 		if err := os.WriteFile(tmp, data, 0o600); err != nil {
@@ -256,7 +263,7 @@ func (s *Store) swap(module, source string, tool runner.Swappable) {
 
 func (s *Store) removeFiles(module string, shas []string) {
 	for _, sha := range shas {
-		for _, ext := range []string{".wasm", ".yaml"} {
+		for _, ext := range versionExts {
 			_ = os.Remove(filepath.Join(s.dir, module, sha+ext)) // the built-in build has none
 		}
 	}

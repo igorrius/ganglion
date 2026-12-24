@@ -84,7 +84,7 @@ ask.persona: "Make this my description? It is saved as {file}, and you can edit 
 ask.skill_script: "Run the script of skill {name}?\n{about}\nInput:\n{input}"
 ask.host_exec: "Run this command?\n{command}\n{line}{warning}\n{reason}"
 ask.plan: "Run this plan? One press approves exactly the commands it lists, in this chat, for an hour, and nothing else.\n\n{plan}"
-ask.module_install: "Install {module} (version {version}, {size}, {digest})?"
+ask.module_install: "Install {module} (version {version}, {language}, {size}, {digest})?"
 ask.module_network: "• Network: {items}"
 ask.module_secrets: "• Secrets it reads: {items}"
 ask.module_creates: "• Creates cells: {items}"

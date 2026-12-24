@@ -19,7 +19,7 @@ func withLifecycle(mode string) string {
 func build(t *testing.T, manifest string) modstore.Build {
 	t.Helper()
 	a := active(t, "local/probe", manifest)
-	return modstore.Build{Module: a.Module, Wasm: a.Wasm, Manifest: a.Manifest}
+	return modstore.Build{Module: a.Module, Code: a.Code, Manifest: a.Manifest}
 }
 
 // R-RUN-9: a build that loads and whose health passes is fine, and the check
@@ -42,13 +42,13 @@ func TestCheckPassesAHealthyBuildAndChangesNothing(t *testing.T) {
 func TestCheckRefusesWhatDoesNotLoadOrIsUnhealthy(t *testing.T) {
 	e := newEnv(t)
 	broken := build(t, probeManifest)
-	broken.Wasm = append([]byte("\x00asm\x01\x00\x00\x00"), []byte(hostile)...)
+	broken.Code = append([]byte("\x00asm\x01\x00\x00\x00"), []byte(hostile)...)
 	for name, c := range map[string]struct {
 		b    modstore.Build
 		want string
 	}{
 		"not wasm": {broken, "it does not load on this node"},
-		"manifest": {modstore.Build{Module: "local/probe", Wasm: broken.Wasm, Manifest: []byte("name: probe\nbogus: 1\n")}, "its manifest does not load"},
+		"manifest": {modstore.Build{Module: "local/probe", Code: broken.Code, Manifest: []byte("name: probe\nbogus: 1\n")}, "its manifest does not load"},
 		"health":   {build(t, withLifecycle("health_auth")), "its health check failed (auth_failed)"},
 		"fails":    {build(t, withLifecycle("fail")), "its health check failed (module.exception)"},
 		"forges":   {build(t, withLifecycle("forge")), "its health check failed (module.exception)"},

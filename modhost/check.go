@@ -40,7 +40,7 @@ func (h *Host) Check(ctx context.Context, b modstore.Build, cfg map[string]any) 
 	short := modstore.ShortName(b.Module)
 	g := h.newGiven(b.Module, m)
 	log := h.moduleLog(g)
-	mod, err := runner.Load(ctx, b.Wasm, m, runner.Deps{Secrets: h.secret(b.Module, g), State: runner.NewMemState(),
+	mod, err := runner.Load(ctx, b.Code, m, runner.Deps{Secrets: h.secret(b.Module, g), State: runner.NewMemState(),
 		Cells: checkCells{cellPort{cells: h.d.Cells, module: b.Module, prefix: short}}, Notify: checkNotify{}, Emit: checkEmit{}, Prefix: short, Logger: log})
 	if err != nil {
 		h.d.Log.Warn("modhost: a build does not load", "module", b.Module, "err", err)

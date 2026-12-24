@@ -57,7 +57,7 @@ func readsTheRecordedAnswers(t *testing.T, art builder.Artifact) {
 
 	srv, hits := replayServer(t, "testdata/reader-replay.json", now)
 	cells := runner.NewMemCells(func() time.Time { return now })
-	mod := load(t, art.Wasm, art.Manifest, srv.URL, cells)
+	mod := load(t, art.Code, art.Manifest, srv.URL, cells)
 	if err := mod.Init(t.Context()); err != nil {
 		t.Fatalf("Init: %v", err)
 	}
@@ -95,7 +95,7 @@ func readsTheRecordedAnswers(t *testing.T, art builder.Artifact) {
 // with every measure filled in.
 func isMeasuredEndToEnd(t *testing.T, art builder.Artifact) {
 	wasm := filepath.Join(t.TempDir(), "reader.wasm")
-	if err := os.WriteFile(wasm, art.Wasm, 0o600); err != nil {
+	if err := os.WriteFile(wasm, art.Code, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
@@ -127,7 +127,7 @@ func waitsOutRetryAfter(t *testing.T, art builder.Artifact) {
 	now := time.Now().Truncate(time.Second)
 	srv, hits := replayServer(t, "testdata/reader-replay-429.json", now)
 	state := runner.NewMemState()
-	rust := loadWith(t, art.Wasm, art.Manifest, srv.URL, runner.NewMemCells(time.Now), state)
+	rust := loadWith(t, art.Code, art.Manifest, srv.URL, runner.NewMemCells(time.Now), state)
 
 	handle(t, rust, "cron")
 	if n := hits.Load(); n != 1 {
@@ -167,7 +167,7 @@ func buildTemplate(t *testing.T) builder.Artifact {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, log)
 	}
-	t.Logf("built the template: %d bytes, sha %s, %s", len(art.Wasm), art.SHA256, can[builder.Rust])
+	t.Logf("built the template: %d bytes, sha %s, %s", len(art.Code), art.SHA256, can[builder.Rust])
 	return art
 }
 

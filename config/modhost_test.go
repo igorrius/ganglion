@@ -61,8 +61,8 @@ func TestTheNodeHostsALocalModule(t *testing.T) {
 	t.Cleanup(func() { _ = i.Shutdown() })
 
 	st := do.MustInvoke[*modstore.Store](i)
-	build := modstore.Build{Module: "local/probe", Wasm: wasm, Manifest: []byte(wiredManifest), Language: "go", By: "telegram:user:42"}
-	if o, err := st.InstallLocal(ctx, build, modstore.Digest(build.Wasm, build.Manifest)); err != nil || o.Result != modstore.ResultInstalled {
+	build := modstore.Build{Module: "local/probe", Code: wasm, Manifest: []byte(wiredManifest), Language: "go", By: "telegram:user:42"}
+	if o, err := st.InstallLocal(ctx, build, modstore.Digest(build.Code, build.Manifest)); err != nil || o.Result != modstore.ResultInstalled {
 		t.Fatalf("install %+v, %v", o, err)
 	}
 
