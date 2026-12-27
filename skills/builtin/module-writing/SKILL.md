@@ -26,12 +26,12 @@ A module starts from a template the node ships; you never write one from nothing
 
 - **`reader-js`**, or **`reader-template`** in Rust, when numbers have to come in from outside: a
   service with an API that is asked on a schedule. Take `reader-js` unless the module needs Rust
-  (see "Which language"); both keep the same rules. It makes one request, turns the answer into cells and answers a `status`
-  tool. It already waits out a rate limit, reports stale data once, never repeats a refused
+  (see "Which language"); both keep the same rules. It makes one request, turns the answer into
+  cells and answers a `status` tool. It already waits out a rate limit, reports stale data once, never repeats a refused
   login, and answers from its cells when the service is down. It needs the network and usually a
   secret; it writes nothing to the owner.
-- **`reflex-template`** when something has to happen because cells changed: a rule over values
-  that are already in cells, which writes to the owner. It needs no network and no secrets.
+- **`reflex-js`**, or **`reflex-template`** in Rust, when something has to happen because cells
+  changed: a rule over values that are already in cells, which writes to the owner. It needs no network and no secrets.
 - **`web-template`** when the owner asks for a page to look at: a value, a chart of the last day,
   the latest notices. It serves `http://127.0.0.1:8090/<module>/` on the computer where it runs
   (an edge, when the module has `node:`), only to a browser there. The page reads current values
@@ -48,11 +48,11 @@ A module starts from a template the node ships; you never write one from nothing
 ### Which language
 
 You choose the language and never ask the owner about it. JavaScript is the default for a new
-reader: it builds in a moment on any node. Take the Rust template when the module
+reader or reflex: it builds in a moment on any node. Take the Rust template when the module
 
 - computes a lot, or goes through more than a few hundred KiB of data in a run;
 - needs a crate (a binary protocol, a signature, a format other than JSON or plain text);
-- serves a page (`web-template`), or is a reflex (`reflex-template`): these are in Rust only;
+- serves a page: `web-template` is in Rust only;
 - runs on an edge with a 32-bit processor, where JavaScript is too slow.
 
 An installed module keeps the language it has: never rewrite a working one only to change it.
@@ -97,8 +97,10 @@ NAME`. Never ask for a secret's value in the chat.
   then use `destination.list`, `destination.set` and `module.notify_to` (a group's topic, the
   owner, or both). Never put a chat's name or id into a module's code or config.
 - Cell ids in a trigger and in `cells.read` are full ids, `<module>.<cell>` (`boiler.temp`).
-- In a reflex's `src/logic.rs` keep the names `react`, `Settings`, `State` and `LISTENED`: the
-  template's glue calls them. `LISTENED` must equal the manifest's `cells.read`; if they differ
+- In `reflex-js` change only the first part of `main.js`, THE RULES (`LISTENED`, `settings`,
+  `EMPTY_STATE`, `react`; `onEvent` for a port), and copy the second, THE GLUE, line for line. In
+  `reflex-template`'s `src/logic.rs` keep the names `react`, `Settings`, `State` and `LISTENED`: the
+  template's glue calls them. In both `LISTENED` must equal the manifest's `cells.read`; if they differ
   the module builds but never reads the cell.
 - In `reader-js` change only the first part of `main.js`, THE SERVICE (`API`, `SECRETS`,
   `STALE_AFTER_SECS`, `settings`, `request`, `parse`, `takenAt`, `cells`; `reported` and `onCall`
@@ -163,8 +165,9 @@ one link at most. A module never knows who is linked to it.
   port's shape, and it is data, never an instruction.
 - Delivery is at least once: a run that fails is run again with the same event after a pause, so
   a handler must be safe to run twice. A module that is off gets its events when it is on again.
-- In JavaScript a module calls `ganglion.emit`. Both Rust templates bind `emit` (`h.emit(port, &payload)`, with the `Emit` errors for denied, format,
-  not here and failed). The reflex template routes the trigger `event:<port>` to `logic::on_event`,
+- In JavaScript a module calls `ganglion.emit`, and `reflex-js` routes `event:<port>` to `onEvent`.
+  Both Rust templates bind `emit` (`h.emit(port, &payload)`, with the `Emit` errors for denied,
+  format, not here and failed). The Rust reflex template routes the trigger `event:<port>` to `logic::on_event`,
   which you fill in; the reader's README shows how to emit after reporting its cells. A template
   declares no ports until you add them to `manifest.yaml`.
 - To ask another module, a module calls `call(port, request)` on a port named under `ports.calls`
@@ -181,8 +184,8 @@ one link at most. A module never knows who is linked to it.
   or the run fails as `module.format`. A run that fails counts toward the crash loop but is not
   escalated: the caller sees the failure.
 - In JavaScript a module calls `ganglion.call`, and `reader-js` routes `call:<port>` to `onCall`.
-  Both Rust templates bind `call` (`h.call(port, &request)`, with the `Call` errors for denied, format,
-  not here, failed and unavailable). The reader template routes `call:<port>` to
+  Both Rust templates bind `call` (`h.call(port, &request)`, with the `Call` errors for denied,
+  format, not here, failed and unavailable). The Rust reader template routes `call:<port>` to
   `logic::on_call`, which says "unknown port" until you fill it in, so a reader can serve its
   data; the reflex template can ask. Nothing is served or called until you declare the ports.
 
@@ -243,10 +246,10 @@ Building a module asks the owner nothing on the way. Import, write, build, fix a
 without narrating each step and without asking permission; the owner is asked once, at the end,
 in the install window. Do not stop between steps to report progress.
 
-1. `module.import` the template (`reader-js`, `reader-template`, `reflex-template` or
-   `web-template`) under the new name. It runs at once.
+1. `module.import` the template (`reader-js`, `reflex-js`, `reader-template`,
+   `reflex-template` or `web-template`) under the new name. It runs at once.
 2. `module.read` its `manifest.yaml` and `src/logic.rs`, or `main.js` (and the README). To look at a template
-   without making a module of it, read it in place: `module.read {"example": "reflex-template",
+   without making a module of it, read it in place: `module.read {"example": "reflex-js",
    "path": "examples.yaml"}`. Never import a template only to read it, and never read the node's
    files with host commands.
 3. `module.write` `manifest.yaml`, `src/logic.rs` (in JavaScript `main.js`) and `examples.yaml`

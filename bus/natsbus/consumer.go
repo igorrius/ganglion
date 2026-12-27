@@ -9,11 +9,20 @@ import (
 
 	"github.com/igorrius/ganglion/bus"
 	"github.com/igorrius/ganglion/internal/backoff"
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
 // ackTimeout bounds the wait for the server to confirm an ack.
 const ackTimeout = 5 * time.Second
+
+// askAgain bounds the first wait for a message after one was handled. The
+// client asks the server for more only when Next starts, and skips that when
+// its last request is still marked in flight, which a message that came at
+// once can outrun (nats.go 1.56); the consumer would then hear nothing until
+// a heartbeat is missed, 30 s later. A second Next asks. Later waits have no
+// bound, so a missed heartbeat is still noticed.
+const askAgain = time.Second
 
 // NoticeHandler handles one message of the NOTIFY stream: id is its
 // Nats-Msg-Id and payload its body. A nil return acks the message; an error
@@ -119,11 +128,14 @@ func (b *Bus) runConsumer(ctx context.Context, spec bus.ConsumerSpec, after func
 	defer stop()
 	defer it.Stop()
 	failures := 0
+	var wait []jetstream.NextOpt
 	for {
-		m, err := it.Next()
+		m, err := it.Next(wait...)
+		wait = nil
 		switch {
 		case ctx.Err() != nil || errors.Is(err, jetstream.ErrMsgIteratorClosed):
 			return nil
+		case errors.Is(err, nats.ErrTimeout): // askAgain passed
 		case err != nil:
 			failures++
 			b.log.Warn("natsbus: consumer read failed", "consumer", spec.Name, "err", err)
@@ -135,6 +147,7 @@ func (b *Bus) runConsumer(ctx context.Context, spec bus.ConsumerSpec, after func
 		default:
 			failures = 0
 			b.handle(ctx, spec, m, h)
+			wait = []jetstream.NextOpt{jetstream.NextMaxWait(askAgain)}
 		}
 	}
 }

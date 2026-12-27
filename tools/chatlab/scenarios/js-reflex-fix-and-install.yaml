@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=../../../schemas/chatlab-scenario.schema.json
+name: js-reflex-fix-and-install
+why: >-
+  R-RUN-15..17, R-RUN-19, R-RUN-21, ADR-0130: the agent makes a JavaScript reflex whose first build fails its
+  trial, corrects the example and builds again on its own; the owner is asked once, for the build that passed.
+  It needs no Rust, no network and no command sandbox.
+covers:
+  - tool/builtin/module_build.go
+  - tool/builtin/module_install.go
+  - tool/builtin/module_write.go
+  - builder/**
+  - modtrial/**
+  - modhost/trial.go
+  - runner/js.go
+  - examples/modules/reflex-js/**
+repeat: 1
+model: scripted
+modules:
+  - {name: producer, manifest: modules/producer.yaml}
+script:
+  - {tool: module.import, args: '{"from":"reflex-js","name":"reflex-js"}'}
+  - {tool: module.write, args: '{"name":"reflex-js","path":"examples.yaml","content":"examples:\n  - name: a low value is said once\n    steps:\n      - cells: {producer.value: 12}\n        trigger: cell\n        expect: {messages: 2}\n"}'}
+  - {tool: module.build, args: '{"name":"reflex-js","note":"first build"}'}
+  - {say: "The build runs in the background."}
+  - {tool: module.write, args: '{"name":"reflex-js","path":"examples.yaml","content":"examples:\n  - name: a low value is said once\n    steps:\n      - cells: {producer.value: 12}\n        trigger: cell\n        expect: {messages: 1}\n"}'}
+  - {tool: module.build, args: '{"name":"reflex-js","note":"the example corrected"}'}
+  - {say: "The second build runs in the background."}
+  - {tool: module.install, args: '{"build":"$BUILD:reflex-js","note":"first install"}'}
+  - {say: "The install waits for your press."}
+  - {say: "The alert is installed and running."}
+steps:
+  - say: "Tell me when the value falls below 30"
+  - facts:
+      questions: 1
+      question: {contains: "JavaScript"}
+      journal:
+        - {tool: module.write, decision: allowed, count: 2}
+        - {tool: module.build, decision: allowed, count: 2}
+        - {tool: module.install, decision: approved, count: 0}
+      history: {contains: "step 1: expected 2 messages, got 1"}
+      tainted: false
+  - facts:
+      question: {contains: "Writes to you"}
+  - press: Approve
+  - facts:
+      questions: 0
+      journal:
+        - {tool: module.install, decision: approved, result_contains: "and running", count: 1}
+      reply: {contains: "installed and running"}

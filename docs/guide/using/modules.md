@@ -4,7 +4,7 @@ A **reflex module** is a small program the agent writes for a routine task. It r
 
 A **cell** is a named value owned by a module, such as `battery.level`. A cell holds a sensor reading or a switch. A module writes only its own cells and reads another's only if it declared so. `/cells` shows all of them.
 
-A module is written in JavaScript or in Rust; the agent picks the language. A JavaScript module builds in a moment on any node. A Rust one is compiled on the node, which takes a minute or more and needs Rust and a kernel with Landlock (6.2+). See [Requirements](../getting-started/requirements.md).
+A module is written in JavaScript or in Rust; the agent picks the language. A JavaScript module builds in a moment on any node. The agent takes Rust for heavy computing, for a page and for a small 32-bit edge. A Rust module is compiled on the node, which takes a minute or more and needs Rust and a kernel with Landlock (6.2+). See [Requirements](../getting-started/requirements.md).
 
 ## Ask for one
 
@@ -20,7 +20,7 @@ The agent chooses a template, copies it under a new name, edits the files that m
 There are three templates:
 
 - **reader**, in JavaScript or in Rust: reads an outside HTTP service on a schedule and reports the reading to a cell. It handles rate limits (waits and retries), marks a reading as stale when it gets too old, and stops retrying when a login fails.
-- **reflex**: listens to cells and tells you when a rule fires, for example a value crossing a threshold downwards, or a value that has not changed for too long. It says each thing once.
+- **reflex**, in JavaScript or in Rust: listens to cells and tells you when a rule fires, for example a value crossing a threshold downwards, or a value that has not changed for too long. It says each thing once.
 - **web**: serves a small page on the computer where the module runs, with a value, a chart and notices. See [Asking for a page](asking-for-a-page.md).
 
 Describe what you want to get, in your own words; you do not need to know how it is built. The agent decides how many modules the task takes and how they pass data to each other. Often it is both: a reader feeds the cells, a reflex watches them. When each occurrence matters (every new order, every alarm), the agent passes them as events over a link between the modules instead. Either way it builds everything first and then offers the modules together, with the links between them.

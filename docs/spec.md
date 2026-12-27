@@ -2195,7 +2195,8 @@ which belongs with the flow engine (9.6).
   `reader-js` (`examples/modules/reader-js`, R-RUN-21) is the same reader
   in JavaScript: one `main.js` whose first part is the service and whose
   second is the rules, which the agent leaves as they are. The agent takes
-  it unless the module needs Rust.
+  it unless the module needs Rust. `reflex-js`
+  (`examples/modules/reflex-js`) is the reflex of R-RUN-15..17 the same way.
 - **R-RDR-2.** A reader polls on its cron. On HTTP 429 it waits until
   `Retry-After` has passed; a reading older than the reader's limit is
   reported once per episode (`stale`); a read the service refuses (HTTP
